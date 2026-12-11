@@ -329,7 +329,10 @@ if [ "$BUILD_APP" -eq 1 ]; then
     echo "=== Building ZMK app ($(echo "$LAYOUT" | tr a-z A-Z) layout) ==="
     DTS_CPP_ARG=()
     if [ -n "$DTS_DEFINES" ]; then
-        DTS_CPP_ARG=("-DDTS_EXTRA_CPPFLAGS=${DTS_DEFINES# }")
+        # Zephyr CMake treats DTS_EXTRA_CPPFLAGS as a semicolon-separated list
+        DTS_CPP_LIST="${DTS_DEFINES# }"
+        DTS_CPP_LIST="${DTS_CPP_LIST// /;}"
+        DTS_CPP_ARG=("-DDTS_EXTRA_CPPFLAGS=${DTS_CPP_LIST}")
     fi
     west build $PRISTINE -b rainy75 -d "$BUILD_DIR" zmk-src/app -- \
         -DZMK_CONFIG="$(pwd)/zmk/boards/rainy75" \
