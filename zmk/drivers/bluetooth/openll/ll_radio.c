@@ -63,6 +63,9 @@
 #include "sys.h"
 #include "stimer.h"
 #include "ext_driver/ext_rf.h"
+#ifdef CONFIG_RAINY75_RF_24G
+#include "../../../src/rf_24g/radio_b91.h"
+#endif
 #include "ll_defs.h"
 #include "ll_fifo.h"
 #include "ll_radio.h"
@@ -634,6 +637,12 @@ static void conn_isr(uint16_t st)
 
 _attribute_ram_code_sec_noinline_ static void rf_isr(const void *arg)
 {
+#ifdef CONFIG_RAINY75_RF_24G
+	if (rf24g_radio_is_active()) {
+		rf24g_radio_isr();
+		return;
+	}
+#endif
 	uint16_t st = reg_rf_irq_status;
 
 	ARG_UNUSED(arg);
@@ -727,6 +736,20 @@ int ll_radio_init(ll_radio_cb_t cb)
 	irq_enable(RF_IRQ);
 	return 0;
 }
+
+#ifdef CONFIG_RAINY75_RF_24G
+void ll_radio_restore_after_24g(void)
+{
+	unsigned int key = irq_lock();
+
+	mode = MODE_ADV;
+	ll_radio_mode_reset(&rm);
+	hw_init_adv(true);
+	cn.rx_sw = rf_get_rx_wptr() & RX_WPTR_MASK;
+
+	irq_unlock(key);
+}
+#endif
 
 uint32_t ll_radio_now(void)
 {

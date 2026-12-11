@@ -41,6 +41,7 @@ APP_CONF="$(pwd)/conf/app.conf"
 USE_BLOB=0            # set by --blob (default: open controller)
 USE_PRIVACY=0         # set by --privacy (refused with --blob)
 USE_TEST_IMAGE=0      # set by --test-image
+USE_RF24G=0           # set by --rf24g (experimental 2.4 GHz dongle transport)
 BUILD_DIR="${BUILD_DIR:-build}"   # app build directory
 
 # ── Apply upstream patches if needed ──────────────────────────
@@ -234,11 +235,12 @@ ARGS=(); for a in "$@"; do case "$a" in
     --blob)     ARGS+=("-B");;
     --privacy)  ARGS+=("-Y");;
     --test-image) ARGS+=("-T");;
+    --rf24g)    ARGS+=("-R");;
     *)          ARGS+=("$a");;
 esac; done
 set -- "${ARGS[@]}"
 
-while getopts "pvmcobaIASOYBT" opt; do
+while getopts "pvmcobaIASOYBTR" opt; do
     case $opt in
         p) PRISTINE="-p" ;;
         v) VERBOSE_CMAKE="-DCMAKE_VERBOSE_MAKEFILE=ON" ;;
@@ -254,7 +256,8 @@ while getopts "pvmcobaIASOYBT" opt; do
         B) USE_BLOB=1 ;;
         Y) USE_PRIVACY=1 ;;
         T) USE_TEST_IMAGE=1 ;;
-        *) echo "Usage: $0 [-p] [-v] [-m] [-c] [-o] [-b] [-a] (--iso | --ansi | --sk75-iso) [--blob | --privacy] [--test-image]"; exit 1 ;;
+        R) USE_RF24G=1 ;;
+        *) echo "Usage: $0 [-p] [-v] [-m] [-c] [-o] [-b] [-a] (--iso | --ansi | --sk75-iso) [--blob | --privacy] [--rf24g] [--test-image]"; exit 1 ;;
     esac
 done
 
@@ -285,6 +288,13 @@ fi
 if [ "$USE_TEST_IMAGE" -eq 1 ]; then
     APP_CONF="$APP_CONF;$(pwd)/conf/test-image.conf"
     echo "Note: --test-image: the image will NOT confirm itself (mcumgr image confirm <hash>)." >&2
+fi
+if [ "$USE_RF24G" -eq 1 ]; then
+    if [ "$USE_BLOB" -eq 1 ]; then
+        echo "Error: --rf24g requires the open BLE controller (cannot be combined with --blob)." >&2
+        exit 1
+    fi
+    APP_CONF="$APP_CONF;$(pwd)/conf/rf24g.conf"
 fi
 
 # ── Fetch the (non-redistributable) Telink BLE blob, only for --blob ──

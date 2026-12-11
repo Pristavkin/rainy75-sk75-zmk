@@ -219,4 +219,9 @@ struct ll_radio_stats {
 };
 void ll_radio_get_stats(struct ll_radio_stats *s);
 
+#ifdef CONFIG_RAINY75_RF_24G
+/* Restore BLE 1M baseband/DMA geometry after releasing radio from 2.4 GHz mode */
+void ll_radio_restore_after_24g(void);
+#endif
+
 #endif /* LL_RADIO_H_ */
