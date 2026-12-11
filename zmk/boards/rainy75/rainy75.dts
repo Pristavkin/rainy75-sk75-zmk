@@ -8,7 +8,11 @@
 #include <physical_layouts.dtsi>
 
 / {
+#ifdef SK75_ISO
+	model = "Womier SK75 ISO DE";
+#else
 	model = "Wobkey Rainy 75 Pro ISO DE";
+#endif
 	compatible = "wobkey,rainy75";
 
 	aliases {
@@ -65,7 +69,11 @@
 
 	rainy75_layout: rainy75_layout {
 		compatible = "zmk,physical-layout";
+#ifdef SK75_ISO
+		display-name = "Womier SK75 ISO DE";
+#else
 		display-name = "Rainy 75 Pro ISO";
+#endif
 		transform = <&default_transform>;
 
 		keys  //                     w   h    x    y     rot    rx    ry
@@ -203,11 +211,17 @@
 
 	battery: battery-adc {
 		compatible = "telink,b91-battery-adc";
-		adc-channel = <0x0A>;  /* PD1 — confirmed via ADC scan */
+		adc-channel = <0x0A>;  /* PD1 — confirmed in stock SK75/Rainy75 FW (areg 0xEB = 0xAF) */
 		divider-numerator = <1>;
 		divider-denominator = <2>;
+#ifdef SK75_ISO
+		/* Stock SK75 V0104/V0101 FW thresholds: 2035 mV / 1510 mV at ADC (1:1 divider) */
+		full-mv = <4070>;
+		empty-mv = <3020>;
+#else
 		full-mv = <4200>;
 		empty-mv = <3300>;
+#endif
 		status = "okay";
 	};
 
