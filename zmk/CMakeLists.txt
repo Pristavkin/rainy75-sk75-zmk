@@ -132,6 +132,7 @@ if(CONFIG_RAINY75_RF_24G)
   zephyr_library_include_directories(
     ${APPLICATION_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bluetooth
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bluetooth/openll
     ${ZEPHYR_HAL_TELINK_MODULE_DIR}/tlsr9/drivers/B91)
@@ -139,6 +140,7 @@ if(CONFIG_RAINY75_RF_24G)
     src/rf_24g/proto.c
     src/rf_24g/radio_b91.c
     src/rf_24g/zmk_24g.c
+    src/behaviors/behavior_rf_24g.c
   )
 endif()
 

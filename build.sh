@@ -36,7 +36,8 @@ BUILD_OTA=0
 BUILD_BRIDGE=0
 BUILD_APP=1
 LAYOUT=""             # "iso", "ansi", or "sk75-iso" — REQUIRED for app builds, no default
-LAYOUT_DTFLAG=""      # set for --ansi or --sk75-iso
+DTS_DEFINES=""        # preprocessor -D flags passed via -DDTS_EXTRA_CPPFLAGS
+EXTRA_CMAKE_FLAGS=""  # extra -D flags for CMake (e.g. ANSI Kconfig)
 APP_CONF="$(pwd)/conf/app.conf"
 USE_BLOB=0            # set by --blob (default: open controller)
 USE_PRIVACY=0         # set by --privacy (refused with --blob)
@@ -250,8 +251,8 @@ while getopts "pvmcobaIASOYBTR" opt; do
         b) BUILD_BRIDGE=1; BUILD_APP=0 ;;
         a) BUILD_MCUBOOT=1; BUILD_COMBINED=1; BUILD_OTA=1; BUILD_BRIDGE=1; BUILD_APP=1 ;;
         I) [ -n "$LAYOUT" ] && [ "$LAYOUT" != iso ] && { echo "Error: layout flags are mutually exclusive" >&2; exit 1; }; LAYOUT="iso" ;;
-        A) [ -n "$LAYOUT" ] && [ "$LAYOUT" != ansi ] && { echo "Error: layout flags are mutually exclusive" >&2; exit 1; }; LAYOUT="ansi"; LAYOUT_DTFLAG="-DDTS_EXTRA_CPPFLAGS=-DRAINY75_ANSI -DCONFIG_RAINY_RGB_ANSI_LEDMAP=y" ;;
-        S) [ -n "$LAYOUT" ] && [ "$LAYOUT" != sk75-iso ] && { echo "Error: layout flags are mutually exclusive" >&2; exit 1; }; LAYOUT="sk75-iso"; LAYOUT_DTFLAG="-DDTS_EXTRA_CPPFLAGS=-DSK75_ISO"; APP_CONF="$APP_CONF;$(pwd)/conf/sk75.conf" ;;
+        A) [ -n "$LAYOUT" ] && [ "$LAYOUT" != ansi ] && { echo "Error: layout flags are mutually exclusive" >&2; exit 1; }; LAYOUT="ansi"; DTS_DEFINES="$DTS_DEFINES -DRAINY75_ANSI"; EXTRA_CMAKE_FLAGS="$EXTRA_CMAKE_FLAGS -DCONFIG_RAINY_RGB_ANSI_LEDMAP=y" ;;
+        S) [ -n "$LAYOUT" ] && [ "$LAYOUT" != sk75-iso ] && { echo "Error: layout flags are mutually exclusive" >&2; exit 1; }; LAYOUT="sk75-iso"; DTS_DEFINES="$DTS_DEFINES -DSK75_ISO"; APP_CONF="$APP_CONF;$(pwd)/conf/sk75.conf" ;;
         O) echo "Note: --openll is a no-op, the open controller is the default." >&2 ;;
         B) USE_BLOB=1 ;;
         Y) USE_PRIVACY=1 ;;
@@ -295,6 +296,7 @@ if [ "$USE_RF24G" -eq 1 ]; then
         exit 1
     fi
     APP_CONF="$APP_CONF;$(pwd)/conf/rf24g.conf"
+    DTS_DEFINES="$DTS_DEFINES -DSK75_RF24G"
 fi
 
 # ── Fetch the (non-redistributable) Telink BLE blob, only for --blob ──
@@ -325,12 +327,17 @@ fi
 # ── App build ──────────────────────────────────────────────────
 if [ "$BUILD_APP" -eq 1 ]; then
     echo "=== Building ZMK app ($(echo "$LAYOUT" | tr a-z A-Z) layout) ==="
+    DTS_CPP_ARG=()
+    if [ -n "$DTS_DEFINES" ]; then
+        DTS_CPP_ARG=("-DDTS_EXTRA_CPPFLAGS=${DTS_DEFINES# }")
+    fi
     west build $PRISTINE -b rainy75 -d "$BUILD_DIR" zmk-src/app -- \
         -DZMK_CONFIG="$(pwd)/zmk/boards/rainy75" \
         -DZMK_EXTRA_MODULES="$(pwd)/zmk" \
         -DEXTRA_CONF_FILE="$APP_CONF" \
         -DEXTRA_DTC_OVERLAY_FILE="$(pwd)/zmk/boards/rainy75/rainy75.keymap;$(pwd)/conf/mcumgr.overlay;$(pwd)/conf/studio-usb.overlay" \
-        $LAYOUT_DTFLAG \
+        "${DTS_CPP_ARG[@]}" \
+        $EXTRA_CMAKE_FLAGS \
         $VERBOSE_CMAKE
 fi
 
