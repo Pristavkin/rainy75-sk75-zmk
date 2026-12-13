@@ -44,7 +44,7 @@
 
 /* Fn+F4: 2.4 GHz dongle toggle/pair when built with --rf24g, else USB/BLE toggle
  * (Fn+Home stays &out OUT_TOG in all builds). */
-#ifdef SK75_RF24G
+#ifdef RAINY75_RF24G
 #define K_F4_FN      &rf_24g
 #else
 #define K_F4_FN      &out OUT_TOG

@@ -425,13 +425,12 @@ class Rainy75:
     def set_keys(self, names, color):
         """names: iterable of key names or group names; color: (r, g, b)."""
         positions = {}
+        table = KEY_TO_POS_SK75 if self.layout == "sk75" else KEY_TO_POS
         for name in names:
             if name.upper() in GROUPS:
-                members = (list(KEY_TO_POS_SK75.keys())
-                           if name.upper() == "ALL" and self.layout == "sk75"
-                           else GROUPS[name.upper()])
-                for member in members:
-                    positions[key_to_position(member, layout=self.layout)] = color
+                for member in GROUPS[name.upper()]:
+                    if member in table:
+                        positions[table[member]] = color
             else:
                 positions[key_to_position(name, layout=self.layout)] = color
         self.set_positions(positions)

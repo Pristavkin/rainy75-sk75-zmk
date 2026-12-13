@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build ZMK firmware for Rainy 75 Pro / Womier SK75
-# Usage: ./build.sh [-p] [-v] [-m] [-c] [-o] [-b] [-a] (--iso | --ansi | --sk75-iso) [--blob | --privacy] [--test-image]
+# Usage: ./build.sh [-p] [-v] [-m] [-c] [-o] [-b] [-a] (--iso | --ansi | --sk75-iso) [--blob | --privacy] [--rf24g] [--test-image]
 #   -p  pristine build (clean rebuild)
 #   -v  verbose output
 #   -m  build MCUboot bootloader
@@ -296,7 +296,7 @@ if [ "$USE_RF24G" -eq 1 ]; then
         exit 1
     fi
     APP_CONF="$APP_CONF;$(pwd)/conf/rf24g.conf"
-    DTS_DEFINES="$DTS_DEFINES -DSK75_RF24G"
+    DTS_DEFINES="$DTS_DEFINES -DRAINY75_RF24G"
     if [ -n "${RF24G_PAIR_ID:-}" ]; then
         EXTRA_CMAKE_FLAGS="$EXTRA_CMAKE_FLAGS -DCONFIG_RAINY75_RF_24G_DEFAULT_PAIR_ID=$RF24G_PAIR_ID"
     fi
