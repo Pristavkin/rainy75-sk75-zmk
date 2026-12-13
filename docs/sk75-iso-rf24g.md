@@ -19,7 +19,7 @@ Verified directly on real **Womier SK75 ISO-DE** hardware (stock `SK75_V0104_ORI
 | USB HID, CDC-ACM & ZMK Studio | **Verified** | `Fn+Esc` unlocks ZMK Studio; `mcumgr` CDC-ACM & Power-Cycle recovery verified |
 | Bluetooth LE (OpenLL) | **Verified** | PIN pairing, bonding, and switching back to USB verified on Windows |
 | MCUboot `--test-image` rollback | **Verified** | Verified across multiple iterative Stage 2 builds: Power-Cycle automatically reverts unconfirmed Slot 0 back to confirmed Stage 1 |
-| 2.4 GHz Evision dongle (`--rf24g`) | **Working (test milestone)** | Live wireless typing and smooth held-key repeat (e.g. Backspace) verified on real Evision `320F:5088` dongle without proprietary blobs |
+| 2.4 GHz Evision dongle (`--rf24g`) | **Working (with extracted `pair_id`)** | Live wireless typing and smooth held-key repeat (e.g. Backspace) verified on real Evision `320F:5088` dongle using the factory `pair_id` read from `0xFB020`. **Note: live re-pairing (`Fn+F4` hold ≥ 2 s) is implemented from stock disassembly, but NOT yet hardware-tested!** |
 
 ---
 
@@ -33,6 +33,25 @@ Verified directly on real **Womier SK75 ISO-DE** hardware (stock `SK75_V0104_ORI
 ```
 
 Stage 1 uses `rainy75.dts` / `rainy75.keymap` with `-DSK75_ISO` and `conf/sk75.conf` (`4070 / 3020 mV` battery curve) and leaves `CONFIG_RAINY75_RF_24G=n`. Once verified, Stage 1 confirms itself in MCUboot Slot 0 and serves as the permanent fallback image.
+
+### Extracting Your Factory Dongle `pair_id` (Recommended Before First ZMK Boot)
+
+> **Important:** Live pairing (`Fn+F4` hold ≥ 2 s) has **not been hardware-tested yet**. All working 2.4 GHz tests so far reused the keyboard's existing factory dongle `pair_id` so the stock dongle works immediately without re-pairing.
+>
+> **Timing matters:** The stock firmware stores its 2.4 GHz pairing record in flash sector `0xFB000` (`0xFB000..0xFBFFF`). Because ZMK's NVS `storage` partition occupies `0xF0000..0xFE000`, booting ZMK for the first time can overwrite `0xFB000`. Extract `0xFB020` **during the OTA bridge stage** (after flashing `bridge_ota.bin`, **before** committing `combined.bin` and booting ZMK!).
+
+1. Flash **only** the Stage-1a bridge image (`build-bridge/bridge_ota.bin`) via `reverse/tools/ota_flasher.py` (or pause before Stage-2 commit in `./install_zmk.sh`).
+2. While the bridge is running on `/dev/ttyACM0`, read the first 64 bytes of `0xFB000` (read-only):
+   ```bash
+   python3 reverse/tools/restore_original.py --read 0xFB000 64 --port /dev/ttyACM0
+   ```
+3. Read the 4-byte **little-endian** `pair_id` at address **`0x0FB020`**:
+   ```text
+   0FB020: 78 56 34 12 00 00 00 00 ...   ->   RF24G_PAIR_ID=0x12345678
+   ```
+   *(If `0FB020` is `00 00 00 00` or `ff ff ff ff`, the keyboard was never paired to a dongle under stock firmware.)*
+4. Keep your `pair_id` **private and local** (never commit it to git — every dongle has its own pairing ID). Pass it only at build time via the environment variable `RF24G_PAIR_ID=0x12345678`.
+   *(If you already flashed ZMK without reading `0xFB000`, you can either test live pairing with `Fn+F4` hold ≥ 2 s, or temporarily run `./restore_stock.sh`, verify 2.4 GHz under stock, and read `0xFB000` during the bridge step.)*
 
 ### Stage 2 — Safe OTA Testing of 2.4 GHz (`--rf24g --test-image`)
 
