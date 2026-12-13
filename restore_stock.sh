@@ -33,7 +33,14 @@ die()    { err "$@"; exit 1; }
 header() { echo -e "\n${BOLD}$*${NC}"; }
 
 # ── Defaults ─────────────────────────────────────────────────
-FIRMWARE="reverse/firmware/firmware_ota.bin"
+FIRMWARE="SK75_V0104_ORIGINAL.bin"
+if [[ ! -f "$FIRMWARE" && -f "../firmwares/stock/SK75_V0104_ORIGINAL.bin" ]]; then
+    FIRMWARE="../firmwares/stock/SK75_V0104_ORIGINAL.bin"
+elif [[ ! -f "$FIRMWARE" && -f "../SK75_V0104_ORIGINAL.bin" ]]; then
+    FIRMWARE="../SK75_V0104_ORIGINAL.bin"
+elif [[ ! -f "$FIRMWARE" && -f "reverse/firmware/SK75_V0104_ORIGINAL.bin" ]]; then
+    FIRMWARE="reverse/firmware/SK75_V0104_ORIGINAL.bin"
+fi
 SERIAL_PORT="${SERIAL_PORT:-}"   # empty: found by USB name, see resolve_serial_port
 EXTRA_ARGS=""
 AUTO_YES=0

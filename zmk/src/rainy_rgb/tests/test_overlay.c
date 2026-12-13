@@ -541,21 +541,19 @@ int main(void) {
     test_rf24g_indicator();
 
 #ifdef CONFIG_RAINY_RGB_SK75_ISO_LEDMAP
-    /* Womier SK75 ISO-DE 82-LED mapping invariants:
+    /* Womier SK75 ISO-DE 82-key / 82-LED mapping invariants:
      * keeps ISO Enter (43->43), # (56->57), PgUp (57->44), <> (60->60),
-     * parks unpopulated pos 77 right of Space on Space's LED (76),
-     * slides AltGr/Fn/Left/Down/Right (pos 78..82) to LEDs 77..81. */
+     * maps Space (76->76) and AltGr/Fn/Left/Down/Right (pos 77..81) 1:1 to LEDs 77..81. */
     CHECK(rrgb_led_for_position(43) == 43);
     CHECK(rrgb_led_for_position(56) == 57);
     CHECK(rrgb_led_for_position(57) == 44);
     CHECK(rrgb_led_for_position(60) == 60);
     CHECK(rrgb_led_for_position(76) == 76);
-    CHECK(rrgb_led_for_position(77) == 76);
-    CHECK(rrgb_led_for_position(78) == 77);
-    CHECK(rrgb_led_for_position(79) == 78);
-    CHECK(rrgb_led_for_position(80) == 79);
-    CHECK(rrgb_led_for_position(81) == 80);
-    CHECK(rrgb_led_for_position(82) == 81);
+    CHECK(rrgb_led_for_position(77) == 77);
+    CHECK(rrgb_led_for_position(78) == 78);
+    CHECK(rrgb_led_for_position(79) == 79);
+    CHECK(rrgb_led_for_position(80) == 80);
+    CHECK(rrgb_led_for_position(81) == 81);
 #endif
     DONE();
 }
