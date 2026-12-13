@@ -17,7 +17,7 @@ Verified directly on real **Womier SK75 ISO-DE** hardware (stock `SK75_V0104_ORI
 | Keymap & Matrix (82 keys) | **Verified** | ISO-DE (`ISO Enter`, `#`, `<>`, `AltGr` @ `RC(5,10)`, `Fn` @ `RC(5,11)`, `RC(5,9)` omitted) |
 | Per-key RGB & Fn overlay | **Verified** | 82 LEDs on PB7 / PC2 power, Fn indicator layer, F1–F3 BLE blue, F4 2.4 GHz green / blink |
 | USB HID, CDC-ACM & ZMK Studio | **Verified** | `Fn+Esc` unlocks ZMK Studio; `mcumgr` CDC-ACM & Power-Cycle recovery verified |
-| Bluetooth LE (OpenLL) | **Verified** | PIN pairing, bonding, and switching back to USB verified on Windows |
+| Bluetooth LE (OpenLL) | **Verified** | PIN pairing, bond clearing (`Fn+Del`), and live `BLE ↔ 2.4 GHz ↔ USB` switching verified on Windows 11 (both with and without `--rf24g`) |
 | MCUboot `--test-image` rollback | **Verified** | Verified across multiple iterative Stage 2 builds: Power-Cycle automatically reverts unconfirmed Slot 0 back to confirmed Stage 1 |
 | 2.4 GHz Evision dongle (`--rf24g`) | **Working (with extracted `pair_id`)** | Live wireless typing and smooth held-key repeat (e.g. Backspace) verified on real Evision `320F:5088` dongle using the factory `pair_id` read from `0xFB020`. **Note: live re-pairing (`Fn+F4` hold ≥ 2 s) is implemented from stock disassembly, but NOT yet hardware-tested!** |
 
@@ -87,7 +87,7 @@ $MCUMGR reset                                                  # wait ~20 s for 
 
 ## 3. Clean-Room 2.4 GHz Architecture & Key Fixes
 
-The 2.4 GHz transport lives under `zmk/src/rf_24g/` (`proto.{h,c}`, `radio_b91.{h,c}`, `zmk_24g.{h,c}`) and `zmk/src/behaviors/behavior_rf_24g.c`, with zero proprietary blobs and zero patches to `zmk-src` (HID suppression while 2.4 GHz owns output uses `-Wl,--wrap=zmk_endpoint_send_report`).
+The 2.4 GHz transport lives under `zmk/src/rf_24g/` (`proto.{h,c}`, `radio_b91.{h,c}`, `zmk_24g.{h,c}`) and `zmk/src/behaviors/behavior_rf_24g.c`, with zero proprietary blobs and zero patches to `zmk-src` (HID suppression and explicit transport-switch exit use `-Wl,--wrap=zmk_endpoint_send_report` and `-Wl,--wrap=zmk_endpoint_set_preferred_transport`).
 
 Key hardware findings and fixes verified during bring-up:
 
@@ -106,7 +106,8 @@ Key hardware findings and fixes verified during bring-up:
    - Prioritizes Stock's 4-channel `+4` hopping lane (`{0, 4, 8, 12}` = `2405/2422/2440/2460 MHz`) for 3 full sweeps (12 hops) before scanning remaining lanes as fallback.
 6. **USB-Safe-Boot & Passive USB Unplug Resilience (`zmk_24g.c`):**
    - **USB-Safe-Boot:** Defers persisted 2.4 GHz auto-restore by `3000 ms` at boot and skips it if a USB host is active/configured, guaranteeing USB HID + CDC-ACM recovery on every USB Power-Cycle.
-   - **Passive USB events:** Ignores `ZMK_TRANSPORT_NONE` (USB unplug/suspend) and `NONE → USB` (replug/charge) in `rf24g_event_listener()` so unplugging the USB cable keeps 2.4 GHz active, while explicit `&out` / `&bt_sel_ble` / `Fn+F4` switches still exit cleanly.
+   - **Passive fallback resilience:** Wraps `zmk_endpoint_set_preferred_transport()` (`-Wl,--wrap`) instead of listening to `zmk_endpoint_changed`, so passive BLE-disconnect fallbacks (`BLE → USB`) and USB unplug/replug events keep 2.4 GHz active, while explicit `&out` / `&bt_sel_ble` / `Fn+F4` switches always exit cleanly.
+   - **BLE coexistence & LED isolation:** Leaves ZMK/Zephyr advertising state synchronized across `ll_radio_pause()` / `ll_radio_resume()` (no direct `bt_le_adv_stop()` behind ZMK's back) and suppresses BLE F1–F3 LED overlays while 2.4 GHz owns the radio.
 7. **Pre-Flash Safety Hardening:**
    - `zmk/src/flash_mgmt.c`: Replaced `analog_write_reg8()` in `trampoline_marker()` with pure ILM inline MMIO (0 XIP fetches during flash writes) and fixed `flash_unlock(0)`.
    - `zmk/drivers/sensor/battery_b91_adc.c`: Fixed `REG_RST3` address (`0x801401E3`) under `irq_lock()`.
