@@ -15,8 +15,12 @@ const uint8_t rf24g_channels[RF24G_NUM_CHANNELS] = {
 	40, 45, 50, 55, 60, 65, 70, 76
 };
 
-/* Max retries before dropping a stale data packet and hopping on */
-#define RF24G_MAX_RETRIES 64u
+/* Max retries before dropping a stale data packet (and shorter cap for keep-alive polls) */
+#define RF24G_MAX_RETRIES            64u
+#define RF24G_POLL_MAX_RETRIES       16u
+/* Stay on Stock SK75's 4-channel +4 lane ({0,4,8,12}) for 3 full sweeps (12 hops)
+ * before shifting +1 to scan the remaining lanes as a fallback. */
+#define RF24G_LANE_HOPS_BEFORE_SHIFT 12u
 
 static inline void put_le16(uint8_t *p, uint16_t v)
 {
@@ -236,6 +240,8 @@ void rf24g_start_pairing(struct rf24g_state *st, bool active_pair)
 	st->tx_in_flight = false;
 	st->has_pending_frame = false;
 	st->retry_cnt = 0;
+	st->timeout_cnt = 0;
+	st->hop_cycle_cnt = 0;
 }
 
 uint8_t rf24g_queue_count(const struct rf24g_state *st)
@@ -277,6 +283,14 @@ bool rf24g_prepare_tx(struct rf24g_state *st, bool allow_poll)
 		return true;
 	}
 
+	/* Preempt a retrying keep-alive POLL immediately if a real HID report is queued */
+	if (st->has_pending_frame &&
+	    st->pending_entry.report_type == RF24G_RPT_POLL &&
+	    rf24g_queue_count(st) > 0u) {
+		st->has_pending_frame = false;
+		st->retry_cnt = 0;
+	}
+
 	/* Retransmit current unacknowledged frame if one is pending */
 	if (st->has_pending_frame) {
 		st->tx_in_flight = true;
@@ -297,6 +311,7 @@ bool rf24g_prepare_tx(struct rf24g_state *st, bool allow_poll)
 				st->tx_buf, st->seq, dev_lo16,
 				e->report_type, e->data, e->len);
 		}
+		st->pending_entry = *e;
 		st->q_tail++;
 		st->has_pending_frame = true;
 		st->retry_cnt = 0;
@@ -304,14 +319,21 @@ bool rf24g_prepare_tx(struct rf24g_state *st, bool allow_poll)
 		return true;
 	}
 
-	/* Optional keep-alive / LED-poll frame when queue is empty */
+	/* Optional keep-alive / LED-poll frame when queue is empty.
+	 * Matches Stock XIP 0x200118BC: queued as a normal pending frame so a
+	 * missed poll retries and re-syncs the channel immediately rather than
+	 * leaving the dongle silent until the next poll interval. */
 	if (allow_poll) {
 		uint8_t zero = 0;
 		st->seq++;
 		st->tx_len = (uint8_t)rf24g_build_short_hid(
 			st->tx_buf, st->seq, (uint16_t)(st->device_id & 0xFFFFu),
 			RF24G_RPT_POLL, &zero, 1u);
-		st->has_pending_frame = false;
+		memset(&st->pending_entry, 0, sizeof(st->pending_entry));
+		st->pending_entry.report_type = RF24G_RPT_POLL;
+		st->pending_entry.len = 1u;
+		st->has_pending_frame = true;
+		st->retry_cnt = 0;
 		st->tx_in_flight = true;
 		return true;
 	}
@@ -328,11 +350,9 @@ bool rf24g_on_rx(struct rf24g_state *st, const uint8_t *rx, size_t rx_len,
 	st->tx_in_flight = false;
 
 	if (!rf24g_parse_rx(rx, rx_len, pairing, &res)) {
+		/* Unparseable/corrupted RX behaves like a missed slot (stock 0x11598) */
+		rf24g_on_timeout(st);
 		return false;
-	}
-
-	if (res_out) {
-		*res_out = res;
 	}
 
 	if (res.kind == RF24G_RX_PAIR_ACK) {
@@ -340,37 +360,92 @@ bool rf24g_on_rx(struct rf24g_state *st, const uint8_t *rx, size_t rx_len,
 		st->mode = RF24G_MODE_NORMAL;
 		st->has_pending_frame = false;
 		st->retry_cnt = 0;
+		st->timeout_cnt = 0;
+		st->hop_cycle_cnt = 0;
+		st->resync_needed = true;
+		if (res_out) {
+			*res_out = res;
+		}
 		return true;
 	}
 
 	if (res.kind == RF24G_RX_SHORT_ACK) {
+		/* Verify ACK sequence matches current TX seq, or stock fixed header
+		 * byte 0x57 (File 0x1A34..0x1A38 uses Andes bnec against a constant). */
+		bool seq_ok = (res.seq == st->seq) || (res.seq == RF24G_ACK_HDR_MAGIC);
+		if (!seq_ok) {
+			if (res_out) {
+				*res_out = res;
+			}
+			return false;
+		}
 		bool led_changed = (st->hid_leds != res.hid_leds);
 		st->hid_leds = res.hid_leds;
+		res.acked = st->has_pending_frame;
 		st->has_pending_frame = false;
 		st->retry_cnt = 0;
+		st->timeout_cnt = 0;
+		st->hop_cycle_cnt = 0;
+		if (res_out) {
+			*res_out = res;
+		}
 		return led_changed;
 	}
 
 	if (res.kind == RF24G_RX_LONG_CMD) {
+		res.acked = st->has_pending_frame;
 		st->has_pending_frame = false;
 		st->retry_cnt = 0;
+		st->timeout_cnt = 0;
+		st->hop_cycle_cnt = 0;
+		if (res_out) {
+			*res_out = res;
+		}
 		return true;
 	}
 
+	if (res_out) {
+		*res_out = res;
+	}
 	return false;
 }
 
 void rf24g_on_timeout(struct rf24g_state *st)
 {
 	st->tx_in_flight = false;
-	st->ch_idx = rf24g_hop_channel(st->ch_idx);
+
+	/* Stock SK75_V0104_ORIGINAL.bin File 0x115B4..0x11628:
+	 *   - Increment consecutive timeout counter (0x80990)
+	 *   - Only hop once timeout_cnt > 2 (i.e. 3rd consecutive timeout)
+	 *   - Fast stride: ch_idx = (ch_idx + 4) & 15 (stays on {0,4,8,12} in stock)
+	 * Clean-room fallback: after 3 full sweeps (12 hops) of +4 without ACK,
+	 * shift +1 so all 16 ISM channels remain reachable if a dongle ever uses
+	 * another lane, without wandering off {0,4,8,12} on brief RF glitches. */
+	if (st->timeout_cnt < 255u) {
+		st->timeout_cnt++;
+	}
+	if (st->timeout_cnt > RF24G_HOP_TIMEOUT_THRESHOLD) {
+		st->ch_idx = rf24g_hop_channel(st->ch_idx);
+		st->hop_cycle_cnt++;
+		if (st->hop_cycle_cnt >= RF24G_LANE_HOPS_BEFORE_SHIFT) {
+			st->ch_idx = (uint8_t)((st->ch_idx & 0xFCu) | ((st->ch_idx + 1u) & 0x03u));
+			st->hop_cycle_cnt = 0u;
+		}
+	}
 
 	if (st->mode == RF24G_MODE_NORMAL && st->has_pending_frame) {
+		uint8_t max_retries = (st->pending_entry.report_type == RF24G_RPT_POLL) ?
+				      RF24G_POLL_MAX_RETRIES : RF24G_MAX_RETRIES;
 		st->retry_cnt++;
-		if (st->retry_cnt >= RF24G_MAX_RETRIES) {
-			/* Avoid infinite stall if dongle is unplugged */
+		if (st->retry_cnt >= max_retries) {
+			bool was_poll = (st->pending_entry.report_type == RF24G_RPT_POLL);
+			/* Avoid infinite stall if dongle is unplugged; trigger full resync
+			 * for HID frames so released keys cannot remain stuck on recovery. */
 			st->has_pending_frame = false;
 			st->retry_cnt = 0;
+			if (!was_poll) {
+				st->resync_needed = true;
+			}
 		}
 	}
 }

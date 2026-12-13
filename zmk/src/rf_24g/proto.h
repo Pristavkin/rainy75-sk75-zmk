@@ -58,10 +58,14 @@ extern const uint8_t rf24g_channels[RF24G_NUM_CHANNELS];
 #define RF24G_RPT_SYSTEM   0x26u  /* 2 bytes (system power control) */
 #define RF24G_RPT_NKRO     0x27u  /* 15 bytes (120-key NKRO bitmap) */
 
-/* Dongle RX ACK markers (ILM 0x01840) */
+/* Dongle RX ACK markers (ILM 0x01840 / File 0x1A34..0x1A40) */
+#define RF24G_ACK_HDR_MAGIC   0x57u
 #define RF24G_ACK_SHORT_MAGIC 0x82u
 #define RF24G_ACK_PAIR_TYPE   0x80u
 #define RF24G_ACK_LONG_TYPE   0x8Cu
+
+/* Consecutive timeouts before hopping (File 0x115BA..0x115C2: hop when cnt > 2) */
+#define RF24G_HOP_TIMEOUT_THRESHOLD 2u
 
 /* TX ring queue geometry (matches stock 16 x 18 B at XIP 0x20009F0C) */
 #define RF24G_QUEUE_SIZE     16u
@@ -82,11 +86,12 @@ enum rf24g_rx_kind {
 
 struct rf24g_rx_result {
 	enum rf24g_rx_kind kind;
-	uint8_t seq;          /* SHORT_ACK: acknowledged sequence / status */
+	uint8_t seq;          /* SHORT_ACK: acknowledged sequence / header byte */
 	uint8_t hid_leds;     /* SHORT_ACK: Num/Caps/Scroll lock bitmask */
 	uint32_t pair_id;     /* PAIR_ACK: assigned 32-bit dongle pair_id */
 	uint8_t pair_extra;   /* PAIR_ACK: rx[14] */
 	uint8_t long_cmd;     /* LONG_CMD: rx[9] (0xB0..0xB6) */
+	bool acked;           /* true if this RX acknowledged a pending data frame */
 };
 
 struct rf24g_queue_entry {
@@ -102,11 +107,17 @@ struct rf24g_state {
 	bool pair_active_req;    /* true -> pkt[7]=0x10, false -> pkt[7]=0x80 */
 
 	uint8_t ch_idx;          /* 0..15 index into rf24g_channels[] */
+	uint8_t timeout_cnt;     /* consecutive timeouts since last valid RX */
+	uint8_t hop_cycle_cnt;   /* +4 hops in current mod-4 lane (shifts +1 at 4) */
 	uint8_t seq;             /* rolling TX sequence byte */
 	uint8_t hid_leds;        /* last HID LED bitmask from dongle */
 	uint8_t retry_cnt;       /* consecutive timeouts on current packet */
 	bool tx_in_flight;       /* waiting for ACK on current TX buffer */
 	bool has_pending_frame;  /* tx_buf holds unacknowledged data frame */
+	bool resync_needed;      /* set after retry-drop to resend full HID state */
+
+	/* Metadata of the currently pending (unacknowledged) data report */
+	struct rf24g_queue_entry pending_entry;
 
 	/* Ring queue (head - tail <= RF24G_QUEUE_SIZE) */
 	struct rf24g_queue_entry queue[RF24G_QUEUE_SIZE];
@@ -134,6 +145,24 @@ size_t rf24g_build_nkro_hid(uint8_t out[RF24G_TX_BUF_SIZE], uint8_t seq,
 
 size_t rf24g_build_pair_req(uint8_t out[RF24G_TX_BUF_SIZE], uint32_t device_id,
 			    bool active_pair);
+
+/* Pure DMA RX entry length & hardware CRC-bit validation (inline for RAM ISR) */
+static inline bool rf24g_rx_pkt_crc_ok(const uint8_t *pkt, size_t max_entry_len,
+				       size_t *total_out)
+{
+	if (!pkt || max_entry_len < 15u) {
+		return false;
+	}
+	uint8_t rf_len = pkt[4] & 0x3Fu;
+	size_t total = (size_t)rf_len + 15u;
+	if (total_out) {
+		*total_out = total;
+	}
+	if (total > max_entry_len) {
+		return false;
+	}
+	return (pkt[rf_len + 14u] & 0x01u) == 0u;
+}
 
 /* RX packet parser (rx points to start of DMA RX entry, rx[6..] = RF payload) */
 bool rf24g_parse_rx(const uint8_t *rx, size_t rx_len, bool pairing_mode,

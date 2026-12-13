@@ -297,6 +297,9 @@ if [ "$USE_RF24G" -eq 1 ]; then
     fi
     APP_CONF="$APP_CONF;$(pwd)/conf/rf24g.conf"
     DTS_DEFINES="$DTS_DEFINES -DSK75_RF24G"
+    if [ -n "${RF24G_PAIR_ID:-}" ]; then
+        EXTRA_CMAKE_FLAGS="$EXTRA_CMAKE_FLAGS -DCONFIG_RAINY75_RF_24G_DEFAULT_PAIR_ID=$RF24G_PAIR_ID"
+    fi
 fi
 
 # ── Fetch the (non-redistributable) Telink BLE blob, only for --blob ──

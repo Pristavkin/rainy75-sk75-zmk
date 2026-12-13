@@ -199,11 +199,16 @@ static void test_state_machine_flow(void)
 	CHECK(st.tx_len == RF24G_PAIR_FRAME_LEN);
 	CHECK(st.tx_buf[7] == 0x10u);
 
-	/* Timeout hops channel +4 */
+	/* First 2 timeouts stay on ch 0 (File 0x115BA..0x115C2: hop only when cnt > 2) */
+	rf24g_on_timeout(&st);
+	CHECK(st.ch_idx == 0);
+	rf24g_on_timeout(&st);
+	CHECK(st.ch_idx == 0);
+	/* 3rd timeout hops +4 */
 	rf24g_on_timeout(&st);
 	CHECK(st.ch_idx == 4);
 
-	/* Pairing ACK transitions straight to NORMAL with new pair_id */
+	/* Pairing ACK transitions straight to NORMAL with new pair_id and resets timeout_cnt */
 	uint8_t pair_rx[32] = {0};
 	pair_rx[8] = RF24G_ACK_PAIR_TYPE;
 	pair_rx[17] = 0x78u; pair_rx[18] = 0x56u; pair_rx[19] = 0x34u; pair_rx[20] = 0x12u;
@@ -212,8 +217,11 @@ static void test_state_machine_flow(void)
 	CHECK(rf24g_on_rx(&st, pair_rx, sizeof(pair_rx), &res));
 	CHECK(st.mode == RF24G_MODE_NORMAL);
 	CHECK(st.pair_id == 0x12345678u);
+	CHECK(st.timeout_cnt == 0);
+	CHECK(st.resync_needed);
+	st.resync_needed = false;
 
-	/* Enqueue 6KRO keypress, send, timeout (retransmit same seq), then ACK with CapsLock */
+	/* Enqueue 6KRO keypress, send, 3 timeouts (retransmit same seq, hop on 3rd), then ACK */
 	uint8_t kbd[8] = {0, 0, 0x04, 0, 0, 0, 0, 0};
 	CHECK(rf24g_enqueue(&st, RF24G_RPT_KEYBOARD, kbd, 8u));
 	CHECK(rf24g_queue_count(&st) == 1);
@@ -222,10 +230,27 @@ static void test_state_machine_flow(void)
 	CHECK(st.has_pending_frame);
 
 	rf24g_on_timeout(&st);
-	CHECK(st.ch_idx == 8);
+	CHECK(st.ch_idx == 4); /* 1st timeout stays on channel */
+	rf24g_on_timeout(&st);
+	CHECK(st.ch_idx == 4); /* 2nd timeout stays on channel */
+	rf24g_on_timeout(&st);
+	CHECK(st.ch_idx == 8); /* 3rd timeout hops +4 */
 	CHECK(rf24g_prepare_tx(&st, false));
 	CHECK(st.seq == sent_seq); /* Must retransmit without incrementing seq! */
 
+	/* Wrong-seq ACK must be rejected and keep has_pending_frame true */
+	uint8_t bad_seq_rx[32] = {0};
+	bad_seq_rx[6] = (uint8_t)(sent_seq + 1u);
+	bad_seq_rx[7] = RF24G_ACK_SHORT_MAGIC;
+	bad_seq_rx[8] = 0x02u;
+	uint16_t bad_crc = rf24g_crc16(&bad_seq_rx[6], 3u);
+	bad_seq_rx[9] = (uint8_t)(bad_crc & 0xFFu);
+	bad_seq_rx[10] = (uint8_t)((bad_crc >> 8) & 0xFFu);
+	CHECK(!rf24g_on_rx(&st, bad_seq_rx, sizeof(bad_seq_rx), &res));
+	CHECK(!res.acked);
+	CHECK(st.has_pending_frame);
+
+	/* Matching-seq ACK clears has_pending_frame, sets res.acked, updates LEDs */
 	uint8_t ack_rx[32] = {0};
 	ack_rx[6] = sent_seq;
 	ack_rx[7] = RF24G_ACK_SHORT_MAGIC;
@@ -235,13 +260,133 @@ static void test_state_machine_flow(void)
 	ack_rx[10] = (uint8_t)((crc >> 8) & 0xFFu);
 
 	CHECK(rf24g_on_rx(&st, ack_rx, sizeof(ack_rx), &res));
+	CHECK(res.acked);
 	CHECK(!st.has_pending_frame);
 	CHECK(st.hid_leds == 0x02u);
+	CHECK(st.timeout_cnt == 0);
 
 	/* Queue empty, allow_poll=false -> nothing to send; allow_poll=true -> poll frame */
 	CHECK(!rf24g_prepare_tx(&st, false));
 	CHECK(rf24g_prepare_tx(&st, true));
 	CHECK(st.tx_buf[10] == RF24G_RPT_POLL);
+	CHECK(st.has_pending_frame);
+
+	/* A retrying POLL must be preempted immediately when a real HID report is queued */
+	rf24g_on_timeout(&st);
+	CHECK(st.has_pending_frame);
+	CHECK(rf24g_enqueue(&st, RF24G_RPT_KEYBOARD, kbd, 8u));
+	CHECK(rf24g_prepare_tx(&st, false));
+	CHECK(st.tx_buf[10] == RF24G_RPT_KEYBOARD);
+	CHECK(st.pending_entry.report_type == RF24G_RPT_KEYBOARD);
+}
+
+static void test_hopping_covers_all_16_channels(void)
+{
+	struct rf24g_state st;
+	rf24g_state_init(&st, 0x00000001u, 0x11223344u);
+	bool seen[16] = {false};
+
+	/* Initial channel 0 */
+	seen[st.ch_idx] = true;
+	/* First 2 timeouts stay on ch 0 */
+	rf24g_on_timeout(&st); CHECK(st.ch_idx == 0);
+	rf24g_on_timeout(&st); CHECK(st.ch_idx == 0);
+
+	/* First 11 hops stay strictly on Stock's mod-4 lane {4, 8, 12, 0} */
+	static const uint8_t lane0[11] = {4, 8, 12, 0, 4, 8, 12, 0, 4, 8, 12};
+	for (int i = 0; i < 11; i++) {
+		rf24g_on_timeout(&st);
+		CHECK(st.ch_idx == lane0[i]);
+		seen[st.ch_idx] = true;
+	}
+	/* 12th hop completes 3 full sweeps and shifts +1 to lane 1 (ch 1) */
+	rf24g_on_timeout(&st);
+	CHECK(st.ch_idx == 1);
+	seen[st.ch_idx] = true;
+
+	/* Continuing 36 more hops covers all remaining lanes (lanes 1, 2, 3) */
+	for (int i = 0; i < 36; i++) {
+		rf24g_on_timeout(&st);
+		seen[st.ch_idx] = true;
+	}
+	for (int i = 0; i < 16; i++) {
+		CHECK(seen[i]);
+	}
+}
+
+static void test_isr_crc_overlength_and_timeout_dispatch(void)
+{
+	uint8_t pkt[128];
+	size_t total = 0;
+
+	/* Valid packet: rf_len=16 -> total=31, status byte at pkt[30] bit 0 == 0 */
+	memset(pkt, 0, sizeof(pkt));
+	pkt[4] = 16u;
+	pkt[16u + 14u] = 0x00u;
+	CHECK(rf24g_rx_pkt_crc_ok(pkt, sizeof(pkt), &total));
+	CHECK(total == 31u);
+
+	/* Bad hardware CRC: status byte bit 0 == 1 -> rejected */
+	pkt[16u + 14u] = 0x01u;
+	CHECK(!rf24g_rx_pkt_crc_ok(pkt, sizeof(pkt), &total));
+
+	/* Overlength: rf_len=63 -> total=78 > 64 -> rejected */
+	pkt[4] = 63u;
+	CHECK(!rf24g_rx_pkt_crc_ok(pkt, 64u, &total));
+
+	/* Simulated ISR dispatch: CRC error invokes timeout callback and clears tx_in_flight */
+	struct rf24g_state st;
+	rf24g_state_init(&st, 0x00000001u, 0x11223344u);
+	uint8_t kbd[8] = {0, 0, 0x04, 0, 0, 0, 0, 0};
+	CHECK(rf24g_enqueue(&st, RF24G_RPT_KEYBOARD, kbd, 8u));
+	CHECK(rf24g_prepare_tx(&st, false));
+	CHECK(st.tx_in_flight);
+
+	pkt[4] = 16u;
+	pkt[16u + 14u] = 0x01u; /* CRC error */
+	if (rf24g_rx_pkt_crc_ok(pkt, sizeof(pkt), &total)) {
+		rf24g_on_rx(&st, pkt, total, NULL);
+	} else {
+		rf24g_on_timeout(&st);
+	}
+	CHECK(!st.tx_in_flight);
+	CHECK(st.has_pending_frame);
+	CHECK(st.retry_cnt == 1u);
+}
+
+static void test_stuck_key_retry_drop_resync(void)
+{
+	struct rf24g_state st;
+	rf24g_state_init(&st, 0x00000001u, 0x11223344u);
+
+	uint8_t kbd_release[8] = {0};
+	CHECK(rf24g_enqueue(&st, RF24G_RPT_KEYBOARD, kbd_release, 8u));
+	CHECK(rf24g_prepare_tx(&st, false));
+	CHECK(st.has_pending_frame);
+	CHECK(!st.resync_needed);
+
+	/* 64 consecutive timeouts drop the frame and request a full-state resync */
+	for (int i = 0; i < 64; i++) {
+		rf24g_on_timeout(&st);
+	}
+	CHECK(!st.has_pending_frame);
+	CHECK(st.resync_needed);
+	CHECK(st.retry_cnt == 0);
+
+	/* Stock fixed-header ACK (sub[0]=0x57) also succeeds */
+	CHECK(rf24g_enqueue(&st, RF24G_RPT_KEYBOARD, kbd_release, 8u));
+	CHECK(rf24g_prepare_tx(&st, false));
+	uint8_t ack57[32] = {0};
+	ack57[6] = RF24G_ACK_HDR_MAGIC;
+	ack57[7] = RF24G_ACK_SHORT_MAGIC;
+	ack57[8] = 0x00u;
+	uint16_t crc = rf24g_crc16(&ack57[6], 3u);
+	ack57[9] = (uint8_t)(crc & 0xFFu);
+	ack57[10] = (uint8_t)((crc >> 8) & 0xFFu);
+	struct rf24g_rx_result res;
+	(void)rf24g_on_rx(&st, ack57, sizeof(ack57), &res);
+	CHECK(res.acked);
+	CHECK(!st.has_pending_frame);
 }
 
 int main(void)
@@ -255,6 +400,9 @@ int main(void)
 	test_rx_ack_and_fec_recovery();
 	test_rx_pairing_ack();
 	test_state_machine_flow();
+	test_hopping_covers_all_16_channels();
+	test_isr_crc_overlength_and_timeout_dispatch();
+	test_stuck_key_retry_drop_resync();
 
 	if (fails) {
 		fprintf(stderr, "FAILED (%d assertions)\n", fails);

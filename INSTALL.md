@@ -16,7 +16,7 @@ and how to build it yourself.
 
 ## 0. What you need
 
-- A Rainy 75 Pro on **stock firmware** (USB id `320f:5055`).
+- A Rainy 75 Pro on **stock firmware** (USB id `320f:5055`). 
 - A USB-C cable and a Linux machine.
 - [`mcumgr`](https://github.com/apache/mynewt-mcumgr-cli) on your `PATH`
   (`go install github.com/apache/mynewt-mcumgr-cli/mcumgr@latest`).
@@ -178,6 +178,19 @@ ANSI hardware** by [@jaxx2104](https://github.com/jaxx2104) (issue #1), and the 
 **RGB** map by [@ecliptik](https://github.com/ecliptik) (issue #4): the ANSI strip has 81
 LEDs, so `--ansi` also selects an ANSI-calibrated LED map
 ([CONTRIBUTING.md](CONTRIBUTING.md#layout-variants-iso--ansi)).
+
+### Womier SK75 ISO-DE & experimental 2.4 GHz dongle
+
+Build the 82-key Womier SK75 ISO-DE target with `--sk75-iso` (and optionally `--rf24g --test-image`
+for safe MCUboot OTA testing of the clean-room Evision 2.4 GHz dongle driver):
+
+```bash
+./build.sh -a --sk75-iso                                           # Stage 1: USB + BLE + RGB
+BUILD_DIR=build-rf24g ./build.sh -p -c --sk75-iso --rf24g --test-image  # Stage 2: 2.4 GHz test
+```
+
+Full hardware verification notes, controls, and 2.4 GHz architecture details:
+**[docs/sk75-iso-rf24g.md](docs/sk75-iso-rf24g.md)**.
 
 ---
 
