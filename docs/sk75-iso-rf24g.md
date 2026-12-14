@@ -77,11 +77,17 @@ $MCUMGR reset                                                  # wait ~20 s for 
 
 ### Controls (`--rf24g` build)
 
-- **`Fn+F4` (short press):** Toggle 2.4 GHz dongle mode ON / OFF (F4 lights green when active)
-- **`Fn+F4` (hold ≥ 2 s):** Enter 2.4 GHz dongle pairing mode (F4 blinks green)
-- **`Fn+F1` / `Fn+F2` / `Fn+F3`:** Switch to BLE profile 1 / 2 / 3 (cleanly exits 2.4 GHz mode)
-- **`Fn+Home`:** `&out OUT_TOG` (USB / BLE toggle)
-- **`Fn+Esc`:** ZMK Studio unlock
+- **`Fn+Home` (`&out OUT_TOG` — Triple Toggle):** Deterministic 3-way output cycle **`USB → 2.4 GHz → BLE → USB`** (automatically skips only unpaired/unconnected transports; no unexpected timeout jumps).
+- **`Fn+F4` (short press):** Direct toggle for 2.4 GHz dongle mode ON / OFF (`F4` lights solid green for 1.5 s and while `Fn` is held).
+- **`Fn+F4` (hold ≥ 2 s):** Enter 2.4 GHz dongle pairing mode (`F4` blinks green).
+- **`Fn+F1` / `Fn+F2` / `Fn+F3`:** Switch directly to BLE profile 1 / 2 / 3 (cleanly exits 2.4 GHz mode).
+- **`Fn+Esc`:** ZMK Studio unlock (in ZMK Studio, **Output Selection** exposes `Toggle Outputs`, `USB Output`, `BLE Output`, and **`2.4GHz Output`**).
+
+### Transport Status LEDs (`F1–F4`, while `Fn` is held + 1.5 s switch confirmation)
+
+- **Bluetooth active:** Active slot (`F1–F3`) = **bright blue**; background connected BLE slots = dim blue; `F4` neutral.
+- **2.4 GHz active:** `F4` = **bright green** (blinks green during pairing); `F1–F3` neutral.
+- **USB active:** Exactly **one** key — the paused active wireless slot (`F1–F3` when coming from BLE, or `F4` when coming from 2.4 GHz) — lights **bright orange** (background BLE slots remain dim blue).
 
 ---
 
