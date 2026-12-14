@@ -19,7 +19,7 @@ Verified directly on real **Womier SK75 ISO-DE** hardware (stock `SK75_V0104_ORI
 | USB HID, CDC-ACM & ZMK Studio | **Verified** | `Fn+Esc` unlocks ZMK Studio; `mcumgr` CDC-ACM & Power-Cycle recovery verified |
 | Bluetooth LE (OpenLL) | **Verified** | PIN pairing, bond clearing (`Fn+Del`), and live `BLE ↔ 2.4 GHz ↔ USB` switching verified on Windows 11 (both with and without `--rf24g`) |
 | MCUboot `--test-image` rollback | **Verified** | Verified across multiple iterative Stage 2 builds: Power-Cycle automatically reverts unconfirmed Slot 0 back to confirmed Stage 1 |
-| 2.4 GHz Evision dongle (`--rf24g`) | **Working (with extracted `pair_id`)** | Live wireless typing and smooth held-key repeat (e.g. Backspace) verified on real Evision `320F:5088` dongle using the factory `pair_id` read from `0xFB020`. **Note: live re-pairing (`Fn+F4` hold ≥ 2 s) is implemented from stock disassembly, but NOT yet hardware-tested!** |
+| 2.4 GHz Evision dongle (`--rf24g`) | **Verified** | Live dongle pairing (`Fn+F4` hold ≥ 2 s → F4 blinks green → replug Evision `320F:5088` dongle → F4 solid green on Fn layer → immediate typing without compile-time `RF24G_PAIR_ID`), smooth held-key repeat (e.g. Backspace), and ~4 m error-free range verified on hardware |
 
 ---
 
@@ -34,24 +34,24 @@ Verified directly on real **Womier SK75 ISO-DE** hardware (stock `SK75_V0104_ORI
 
 Stage 1 uses `rainy75.dts` / `rainy75.keymap` with `-DSK75_ISO` and `conf/sk75.conf` (`4070 / 3020 mV` battery curve) and leaves `CONFIG_RAINY75_RF_24G=n`. Once verified, Stage 1 confirms itself in MCUboot Slot 0 and serves as the permanent fallback image.
 
-### Extracting Your Factory Dongle `pair_id` (Recommended Before First ZMK Boot)
+### Pairing with Your Evision 2.4 GHz Dongle (Zero-Config, Hardware-Verified)
 
-> **Important:** Live pairing (`Fn+F4` hold ≥ 2 s) has **not been hardware-tested yet**. All working 2.4 GHz tests so far reused the keyboard's existing factory dongle `pair_id` so the stock dongle works immediately without re-pairing.
->
-> **Timing matters:** The stock firmware stores its 2.4 GHz pairing record in flash sector `0xFB000` (`0xFB000..0xFBFFF`). Because ZMK's NVS `storage` partition occupies `0xF0000..0xFE000`, booting ZMK for the first time can overwrite `0xFB000`. Extract `0xFB020` **during the OTA bridge stage** (after flashing `bridge_ota.bin`, **before** committing `combined.bin` and booting ZMK!).
+No flash dump or compile-time `RF24G_PAIR_ID` is required — live pairing works out of the box with the unmodified stock Evision dongle (`VID 320F:5088`):
 
-1. Flash **only** the Stage-1a bridge image (`build-bridge/bridge_ota.bin`) via `reverse/tools/ota_flasher.py` (or pause before Stage-2 commit in `./install_zmk.sh`).
-2. While the bridge is running on `/dev/ttyACM0`, read the first 64 bytes of `0xFB000` (read-only):
-   ```bash
-   python3 reverse/tools/restore_original.py --read 0xFB000 64 --port /dev/ttyACM0
-   ```
-3. Read the 4-byte **little-endian** `pair_id` at address **`0x0FB020`**:
-   ```text
-   0FB020: 78 56 34 12 00 00 00 00 ...   ->   RF24G_PAIR_ID=0x12345678
-   ```
-   *(If `0FB020` is `00 00 00 00` or `ff ff ff ff`, the keyboard was never paired to a dongle under stock firmware.)*
-4. Keep your `pair_id` **private and local** (never commit it to git — every dongle has its own pairing ID). Pass it only at build time via the environment variable `RF24G_PAIR_ID=0x12345678`.
-   *(If you already flashed ZMK without reading `0xFB000`, you can either test live pairing with `Fn+F4` hold ≥ 2 s, or temporarily run `./restore_stock.sh`, verify 2.4 GHz under stock, and read `0xFB000` during the bridge step.)*
+1. Unplug the 2.4 GHz USB dongle from your PC.
+2. Hold **`Fn+F4` for ≥ 2 s** to enter pairing mode — the **F4** LED blinks **green**.
+3. Plug the 2.4 GHz USB dongle back into the PC — pairing completes within ~1–4 s (`2.4G paired!`), the dongle's `pair_id` is saved in Zephyr NVS (`rf24g/pair_id`), **F4** switches to **solid green** (on the Fn layer), and wireless typing works immediately.
+
+### Optional: Reusing a Factory `pair_id` via `RF24G_PAIR_ID`
+
+If you want a fresh build to recognize an already-paired dongle without running `Fn+F4` hold ≥ 2 s, you can optionally read the 4-byte little-endian `pair_id` at `0x0FB020` **during the Stage-1 OTA bridge step** (before first ZMK boot, because ZMK's NVS `storage` partition occupies `0xF0000..0xFE000`):
+
+```bash
+python3 reverse/tools/restore_original.py --read 0xFB000 64 --port /dev/ttyACM0
+# 0FB020: 78 56 34 12 ... -> RF24G_PAIR_ID=0x12345678
+```
+
+Keep any extracted `pair_id` **private and local** (never commit it to git); pass it only via the build-time environment variable `RF24G_PAIR_ID=0x...`.
 
 ### Stage 2 — Safe OTA Testing of 2.4 GHz (`--rf24g --test-image`)
 
@@ -108,7 +108,9 @@ Key hardware findings and fixes verified during bring-up:
    - **USB-Safe-Boot:** Defers persisted 2.4 GHz auto-restore by `3000 ms` at boot and skips it if a USB host is active/configured, guaranteeing USB HID + CDC-ACM recovery on every USB Power-Cycle.
    - **Passive fallback resilience:** Wraps `zmk_endpoint_set_preferred_transport()` (`-Wl,--wrap`) instead of listening to `zmk_endpoint_changed`, so passive BLE-disconnect fallbacks (`BLE → USB`) and USB unplug/replug events keep 2.4 GHz active, while explicit `&out` / `&bt_sel_ble` / `Fn+F4` switches always exit cleanly.
    - **BLE coexistence & LED isolation:** Leaves ZMK/Zephyr advertising state synchronized across `ll_radio_pause()` / `ll_radio_resume()` (no direct `bt_le_adv_stop()` behind ZMK's back) and suppresses BLE F1–F3 LED overlays while 2.4 GHz owns the radio.
-7. **Pre-Flash Safety Hardening:**
+7. **Stock-Exact Pairing `device_id` Layout (`proto.{h,c}`):**
+   - `rf24g_build_pair_req()` places `device_id` (`(mac_lo24 & 0x00FFFFFF) | 0x02000000`) at `out[13..16]` (matching Stock `ILM 0x4554`, where runtime `device_id` overwrites the static `0x0C0C0C0C` `.data` placeholder) and `rf24g_parse_rx()` validates that `PAIR_ACK` echoes `device_id` back at `rx[21..24]` (matching Stock `ILM 0x19E0..0x19E8`).
+8. **Pre-Flash Safety Hardening:**
    - `zmk/src/flash_mgmt.c`: Replaced `analog_write_reg8()` in `trampoline_marker()` with pure ILM inline MMIO (0 XIP fetches during flash writes) and fixed `flash_unlock(0)`.
    - `zmk/drivers/sensor/battery_b91_adc.c`: Fixed `REG_RST3` address (`0x801401E3`) under `irq_lock()`.
    - `conf/ota-bridge.conf`: Raised `CONFIG_USB_WORKQUEUE_STACK_SIZE=2048` and `CONFIG_UART_MCUMGR_TX_WAIT_MS=500`.
@@ -118,6 +120,5 @@ Key hardware findings and fixes verified during bring-up:
 
 ## 4. Open Items Before Permanent Stage 2 Confirmation
 
-- Live dongle re-pairing test (`Fn+F4` hold ≥ 2 s with a freshly plugged Evision dongle).
-- Extended wireless soak test: unplugging USB in 2.4 GHz mode, BLE ↔ 2.4 GHz ↔ USB round-trip switching, deep-sleep wake-up in 2.4 GHz mode, and battery drain comparison.
+- Extended wireless soak test: deep-sleep wake-up (`CONFIG_RAINY75_SLEEP=y`) in 2.4 GHz mode and long-term battery life comparison.
 - Optional fine-tuning if any residual packet loss appears under heavy 2.4 GHz Wi-Fi congestion (inspect `COM5` diagnostics: `tx/rx_ok/rx_crc/rx_to`, `xtal`, `ch_mask`).
