@@ -19,7 +19,7 @@ Verified directly on real **Womier SK75 ISO-DE** hardware (stock `SK75_V0104_ORI
 | USB HID, CDC-ACM & ZMK Studio | **Verified** | `Fn+Esc` unlocks ZMK Studio; `mcumgr` CDC-ACM & Power-Cycle recovery verified |
 | Bluetooth LE (OpenLL) | **Verified** | PIN pairing, bond clearing (`Fn+Del`), and live `BLE ↔ 2.4 GHz ↔ USB` switching verified on Windows 11 (both with and without `--rf24g`) |
 | MCUboot `--test-image` rollback | **Verified** | Verified across multiple iterative Stage 2 builds: Power-Cycle automatically reverts unconfirmed Slot 0 back to confirmed Stage 1 |
-| 2.4 GHz Evision dongle (`--rf24g`) | **Verified** | Live dongle pairing (`Fn+F4` hold ≥ 2 s → F4 blinks green → replug Evision `320F:5088` dongle → F4 solid green on Fn layer → immediate typing without compile-time `RF24G_PAIR_ID`), smooth held-key repeat (e.g. Backspace), and ~4 m error-free range verified on hardware |
+| 2.4 GHz Evision dongle (`--rf24g`) | **Verified** | Live dongle pairing (`Fn+F4` hold ≥ 2 s → F4 blinks green → replug Evision `320F:5088` dongle → F4 solid green on Fn layer → immediate typing without compile-time `RF24G_PAIR_ID`), smooth held-key repeat (e.g. Backspace), deep-sleep wake-up (`CONFIG_RAINY75_SLEEP=y` + automatic 2.4 GHz restore), and ~4 m error-free range verified on hardware |
 
 ---
 
@@ -104,8 +104,9 @@ Key hardware findings and fixes verified during bring-up:
    - Preempts a retrying poll immediately whenever a real HID report is queued.
    - Immediately retransmits on `RX_TIMEOUT` (`kick_tx_if_idle(false)`).
    - Prioritizes Stock's 4-channel `+4` hopping lane (`{0, 4, 8, 12}` = `2405/2422/2440/2460 MHz`) for 3 full sweeps (12 hops) before scanning remaining lanes as fallback.
-6. **USB-Safe-Boot & Passive USB Unplug Resilience (`zmk_24g.c`):**
-   - **USB-Safe-Boot:** Defers persisted 2.4 GHz auto-restore by `3000 ms` at boot and skips it if a USB host is active/configured, guaranteeing USB HID + CDC-ACM recovery on every USB Power-Cycle.
+6. **USB-Safe-Boot, Deep-Sleep Integration & Passive USB Unplug Resilience (`zmk_24g.c`, `poweroff.c`, `sleep_adapter.c`):**
+   - **USB-Safe-Boot:** Defers persisted 2.4 GHz auto-restore by `1500 ms` at boot and skips it if a USB host is active/configured, guaranteeing USB HID + CDC-ACM recovery on every USB Power-Cycle while keeping deep-sleep wake-up responsive.
+   - **Deep sleep (`CONFIG_RAINY75_SLEEP=y`):** `poweroff.c` explicitly calls `rf24g_radio_abort_tx()` before `b91_bt_controller_poweroff()`, and `sleep_adapter.c` treats active 2.4 GHz output as wireless (matching BLE's suspended-USB grace policy).
    - **Passive fallback resilience:** Wraps `zmk_endpoint_set_preferred_transport()` (`-Wl,--wrap`) instead of listening to `zmk_endpoint_changed`, so passive BLE-disconnect fallbacks (`BLE → USB`) and USB unplug/replug events keep 2.4 GHz active, while explicit `&out` / `&bt_sel_ble` / `Fn+F4` switches always exit cleanly.
    - **BLE coexistence & LED isolation:** Leaves ZMK/Zephyr advertising state synchronized across `ll_radio_pause()` / `ll_radio_resume()` (no direct `bt_le_adv_stop()` behind ZMK's back) and suppresses BLE F1–F3 LED overlays while 2.4 GHz owns the radio.
 7. **Stock-Exact Pairing `device_id` Layout (`proto.{h,c}`):**
@@ -118,7 +119,7 @@ Key hardware findings and fixes verified during bring-up:
 
 ---
 
-## 4. Open Items Before Permanent Stage 2 Confirmation
+## 4. Open Items
 
-- Extended wireless soak test: deep-sleep wake-up (`CONFIG_RAINY75_SLEEP=y`) in 2.4 GHz mode and long-term battery life comparison.
+- Long-term wireless battery life comparison against stock firmware.
 - Optional fine-tuning if any residual packet loss appears under heavy 2.4 GHz Wi-Fi congestion (inspect `COM5` diagnostics: `tx/rx_ok/rx_crc/rx_to`, `xtal`, `ch_mask`).
