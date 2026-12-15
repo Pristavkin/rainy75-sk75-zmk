@@ -116,14 +116,80 @@ pre.log {
   </div>
 
   <div class="tabs" role="tablist">
-    <button type="button" class="active" data-tab="update">1. ZMK Update (MCUboot DFU)</button>
-    <button type="button" data-tab="install">2. First-Time Install (Stock -> ZMK)</button>
-    <button type="button" data-tab="restore">3. Backup &amp; Stock Restore</button>
+    <button type="button" class="active" data-tab="install">1. First-Time Install (Stock -&gt; ZMK)</button>
+    <button type="button" data-tab="update">2. Update ZMK to newer Firmware</button>
+    <button type="button" data-tab="restore">3. ZMK Backup &amp; Stock Restore</button>
   </div>
 
-  <!-- TAB 1: ZMK UPDATE (MCUBOOT DFU) -->
-  <section id="tab-update" class="card">
-    <h2>ZMK Firmware Update (MCUboot Slot 1 Safe Flow)</h2>
+  <!-- TAB 1: FIRST-TIME INSTALL (STOCK -> BRIDGE -> ZMK) -->
+  <section id="tab-install" class="card">
+    <h2>1. First-Time Install: Stock Evision Firmware -&gt; ZMK</h2>
+    <p class="help">Replaces the factory Evision firmware over USB using the exact two-stage protocol from <code>install_zmk.sh</code>, <code>ota_flasher.py</code>, and <code>restore_original.py</code> — without opening the case or using a hardware programmer. Follow the 3 steps in order — <strong>do not skip the Stock Backup in Step 2!</strong></p>
+    <div class="banner warn">
+      <strong>Verification note:</strong> Stage 1 (WebHID) and Stage 2 (Web Serial Group 64) are 1:1 browser ports of the hardware-verified Python scripts (<code>ota_flasher.py</code> / <code>restore_original.py</code>), but the browser WebHID Stage 1 path has not yet been live-tested on a fresh Stock keyboard.
+    </div>
+
+    <div class="step">
+      <h3><span class="step-num">1</span> Flash OTA Bridge (<code>bridge_ota.bin</code>) via WebHID</h3>
+      <p class="help">The TLSR9511 uses dual-bank boot: this step installs a tiny temporary Bridge firmware (&lt;= 256 KB) onto Bank 1 (<code>0x40000</code>) using the keyboard's own stock USB-HID updater (VID <code>320F</code>, Usage Page <code>0xFFEF</code>, Report ID <code>0x05</code>). Your stock firmware at <code>0x0</code> is <strong>not erased yet</strong>.</p>
+      <div class="row">
+        <button id="btn-hid-connect" type="button" class="primary">Connect Stock Keyboard (WebHID)</button>
+        <span id="hid-info" class="help" style="margin:0"></span>
+      </div>
+      <div class="row">
+        <label for="file-bridge-fw">Bridge file (optional local override):</label>
+        <input id="file-bridge-fw" type="file" accept=".bin">
+        <span id="bridge-fw-info" class="help" style="margin:0"></span>
+      </div>
+      <div class="row">
+        <button id="btn-hid-flash" type="button" class="primary" disabled>Flash OTA Bridge &amp; Reboot</button>
+      </div>
+      <div id="hid-prog-wrap" hidden>
+        <progress id="hid-prog" max="100" value="0"></progress>
+        <p id="hid-prog-txt" class="help"></p>
+      </div>
+    </div>
+
+    <div class="step">
+      <h3><span class="step-num">2</span> Connect Bridge &amp; Save Stock Backup (Strongly Recommended!)</h3>
+      <p class="help">After Step 1 reboots, the keyboard appears as <strong>Rainy 75 Bridge</strong> (USB <code>1d50:615e</code>). Connect via Web Serial (probes <code>flash_mgmt</code> Group 64 directly) and download a restorable Stock firmware backup (reads the exact <code>TLNK</code> image size from <code>0x0</code>, typically ~160-256 KB, or 256 KB Bank 0) before overwriting flash <code>0x0</code>. Keep this file safe — it lets you restore Stock anytime.</p>
+      <div class="row">
+        <button id="btn-br-connect" type="button" class="primary">Connect Bridge (Web Serial)</button>
+        <button id="btn-br-backup" type="button" class="primary" disabled>Download Stock Backup (Restorable)</button>
+        <button id="btn-br-disc" type="button" hidden>Disconnect</button>
+      </div>
+      <div id="br-backup-ok" class="banner ok" hidden>Stock backup downloaded! You can now safely proceed to Step 3.</div>
+      <label class="check">
+        <input id="chk-backup-done" type="checkbox">
+        <span>I have saved a Stock firmware backup (downloaded above or already backed up on my PC) and understand flashing is at my own risk.</span>
+      </label>
+    </div>
+
+    <div class="step">
+      <h3><span class="step-num">3</span> Write ZMK Combined Image (<code>combined.bin</code>) to <code>0x0</code></h3>
+      <p class="help">The Bridge stages <code>combined.bin</code> (MCUboot + ZMK) at <code>0x80000</code>, verifies every byte via readback, and then copies it to <code>0x0</code> via a RAM trampoline and reboots into ZMK. Calibration &amp; BLE MAC (<code>0xFE000..0xFFFFF</code>) are never touched. <strong>Do NOT unplug USB during Commit!</strong></p>
+      <div id="manifest-install-row" class="row" hidden>
+        <label for="sel-install-fw">Release combined build:</label>
+        <select id="sel-install-fw"></select>
+      </div>
+      <div class="row">
+        <label for="file-combined-fw">Or local <code>combined.bin</code>:</label>
+        <input id="file-combined-fw" type="file" accept=".bin">
+        <span id="combined-fw-info" class="help" style="margin:0"></span>
+      </div>
+      <div class="row">
+        <button id="btn-br-flash" type="button" class="danger" disabled>Stage, Verify &amp; Commit ZMK to 0x0</button>
+      </div>
+      <div id="br-prog-wrap" hidden>
+        <progress id="br-prog" max="100" value="0"></progress>
+        <p id="br-prog-txt" class="help"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: UPDATE ZMK TO NEWER FIRMWARE (MCUBOOT DFU) -->
+  <section id="tab-update" class="card" hidden>
+    <h2>2. Update ZMK to newer Firmware (MCUboot Slot 1 Safe Flow)</h2>
     <p class="help">For keyboards <strong>already running ZMK</strong>. Works over USB (Web Serial) or Bluetooth (Web Bluetooth).</p>
     <ol class="guide">
       <li><strong>Connect:</strong> Over USB, Chrome lists <em>two</em> serial ports for the keyboard (Console/mcumgr and ZMK Studio). Pick one — if it is the Studio port, the flasher tells you to pick the other.</li>
@@ -162,80 +228,17 @@ pre.log {
     </div>
   </section>
 
-  <!-- TAB 2: FIRST-TIME INSTALL (STOCK -> BRIDGE -> ZMK) -->
-  <section id="tab-install" class="card" hidden>
-    <h2>First-Time Install: Stock Evision Firmware -> ZMK</h2>
-    <p class="help">Replaces the factory Evision firmware over USB without opening the case or using a hardware programmer. Follow the 3 steps in order — <strong>do not skip the Stock Backup in Step 2!</strong></p>
-
-    <div class="step">
-      <h3><span class="step-num">1</span> Flash OTA Bridge (<code>bridge_ota.bin</code>) via WebHID</h3>
-      <p class="help">The TLSR9511 uses dual-bank boot: this step installs a tiny temporary Bridge firmware onto Bank 1 (<code>0x40000</code>) using the keyboard's own stock USB-HID updater. Your stock firmware at <code>0x0</code> is <strong>not erased yet</strong>.</p>
-      <div class="row">
-        <button id="btn-hid-connect" type="button" class="primary">Connect Stock Keyboard (WebHID)</button>
-        <span id="hid-info" class="help" style="margin:0"></span>
-      </div>
-      <div class="row">
-        <label for="file-bridge-fw">Bridge file (optional local override):</label>
-        <input id="file-bridge-fw" type="file" accept=".bin">
-        <span id="bridge-fw-info" class="help" style="margin:0"></span>
-      </div>
-      <div class="row">
-        <button id="btn-hid-flash" type="button" class="primary" disabled>Flash OTA Bridge &amp; Reboot</button>
-      </div>
-      <div id="hid-prog-wrap" hidden>
-        <progress id="hid-prog" max="100" value="0"></progress>
-        <p id="hid-prog-txt" class="help"></p>
-      </div>
-    </div>
-
-    <div class="step">
-      <h3><span class="step-num">2</span> Connect Bridge &amp; Save Stock Backup (Strongly Recommended!)</h3>
-      <p class="help">After Step 1 reboots, the keyboard appears as <strong>Rainy 75 Bridge</strong> (USB <code>1d50:615e</code>). Connect via Web Serial and download a full 1016 KB backup (<code>0x00000..0xFE000</code>) of your factory firmware before overwriting flash <code>0x0</code>. Keep this file safe — it lets you restore stock anytime.</p>
-      <div class="row">
-        <button id="btn-br-connect" type="button" class="primary">Connect Bridge (Web Serial)</button>
-        <button id="btn-br-backup" type="button" class="primary" disabled>Download Stock Backup (0x0..0xFE000)</button>
-        <button id="btn-br-disc" type="button" hidden>Disconnect</button>
-      </div>
-      <div id="br-backup-ok" class="banner ok" hidden>Stock backup downloaded! You can now safely proceed to Step 3.</div>
-      <label class="check">
-        <input id="chk-backup-done" type="checkbox">
-        <span>I have saved a Stock firmware backup (downloaded above or already backed up on my PC) and understand flashing is at my own risk.</span>
-      </label>
-    </div>
-
-    <div class="step">
-      <h3><span class="step-num">3</span> Write ZMK Combined Image (<code>combined.bin</code>) to <code>0x0</code></h3>
-      <p class="help">The Bridge stages <code>combined.bin</code> (MCUboot + ZMK) at <code>0x80000</code>, verifies every byte via readback, and then copies it to <code>0x0</code> via a RAM trampoline and reboots into ZMK. Calibration &amp; BLE MAC (<code>0xFE000..0xFFFFF</code>) are never touched. <strong>Do NOT unplug USB during Commit!</strong></p>
-      <div id="manifest-install-row" class="row" hidden>
-        <label for="sel-install-fw">Release combined build:</label>
-        <select id="sel-install-fw"></select>
-      </div>
-      <div class="row">
-        <label for="file-combined-fw">Or local <code>combined.bin</code>:</label>
-        <input id="file-combined-fw" type="file" accept=".bin">
-        <span id="combined-fw-info" class="help" style="margin:0"></span>
-      </div>
-      <div class="row">
-        <button id="btn-br-flash" type="button" class="danger" disabled>Stage, Verify &amp; Commit ZMK to 0x0</button>
-      </div>
-      <div id="br-prog-wrap" hidden>
-        <progress id="br-prog" max="100" value="0"></progress>
-        <p id="br-prog-txt" class="help"></p>
-      </div>
-    </div>
-  </section>
-
-  <!-- TAB 3: BACKUP & STOCK RESTORE -->
+  <!-- TAB 3: ZMK BACKUP & STOCK RESTORE -->
   <section id="tab-restore" class="card" hidden>
-    <h2>Flash Backup &amp; Stock Firmware Restore (Group 64)</h2>
-    <p class="help">Works with any ZMK or Bridge firmware over USB (Web Serial). Lets you dump the unprotected flash (<code>0x00000..0xFE000</code>, 1016 KB) or restore a saved Stock backup via staging + byte-for-byte verification + RAM trampoline. Factory RF calibration &amp; BLE MAC (<code>&gt;= 0xFE000</code>) are always protected.</p>
+    <h2>3. ZMK Backup &amp; Stock Restore (Group 64)</h2>
+    <p class="help">Works with any ZMK or Bridge firmware over USB (Web Serial). Lets you download a full 1016 KB flash dump (<code>0x00000..0xFE000</code>) or restore a saved Stock backup via staging + byte-for-byte verification + RAM trampoline. Factory RF calibration &amp; BLE MAC (<code>&gt;= 0xFE000</code>) are always protected.</p>
     <div class="row">
       <button id="btn-rst-connect" type="button" class="primary">Connect USB (Console)</button>
-      <button id="btn-rst-backup" type="button" disabled>Download Full Backup (1016 KB)</button>
+      <button id="btn-rst-backup" type="button" disabled>Download Full Flash Dump (1016 KB)</button>
       <button id="btn-rst-disc" type="button" hidden>Disconnect</button>
     </div>
     <div class="row">
-      <label for="file-restore-fw">Stock backup <code>.bin</code>:</label>
+      <label for="file-restore-fw">Stock backup <code>.bin</code> (restorable Stock image or 1016 KB dump):</label>
       <input id="file-restore-fw" type="file" accept=".bin">
       <span id="restore-fw-info" class="help" style="margin:0"></span>
     </div>
@@ -521,7 +524,27 @@ pre.log {
     const hasTlnk = TLNK_MAGIC.every((b, i) => data[0x20 + i] === b);
     const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
     const otaSize = hasTlnk ? dv.getUint32(0x18, true) : data.length;
-    return { ok: hasTlnk, hasTlnk, otaSize, totalSize: data.length, error: hasTlnk ? null : "Missing TLNK magic at 0x20" };
+    let crcValid = true;
+    if (hasTlnk && otaSize >= 4 && otaSize <= data.length) {
+      const crc = dv.getUint32(otaSize - 4, true);
+      crcValid = crc !== 0 && crc !== 0xffffffff;
+    }
+    return { ok: hasTlnk && crcValid, hasTlnk, otaSize, crcValid, totalSize: data.length,
+      error: !hasTlnk ? "Missing TLNK magic at 0x20" : (!crcValid ? "Invalid Telink CRC32" : null) };
+  }
+
+  /* If a full 1016 KB flash dump is provided for Stock Restore, trim cleanly to
+   * the TLNK ota_size from 0x18 so it fits in the 0x80000..0xFE000 staging area. */
+  function normalizeRestoreImage(data) {
+    const layout = calcStagingLayout(data.length);
+    if (layout.ok) return { ok: true, data, trimmed: false };
+    const hdr = parseTelinkHeader(data);
+    if (hdr.hasTlnk && hdr.otaSize >= 0x1000 && hdr.otaSize <= data.length) {
+      const sub = data.subarray(0, hdr.otaSize);
+      const subLayout = calcStagingLayout(sub.length);
+      if (subLayout.ok) return { ok: true, data: sub, trimmed: true };
+    }
+    return { ok: false, error: layout.error };
   }
 
   function calcStagingLayout(fwSize) {
@@ -556,7 +579,7 @@ pre.log {
     USB_ZMK, HID_STOCK, BLE, SMP, FLASH, MCUBOOT_MAGIC, TLNK_MAGIC,
     crc16Xmodem, crc16Telink, cborEncode, cborDecode, smpFrame, smpParse,
     smpSerialEncode, SerialDecoder, BleDecoder,
-    parseMcubootHeader, parseTelinkHeader, calcStagingLayout, buildOtaSegment, hexOf,
+    parseMcubootHeader, parseTelinkHeader, normalizeRestoreImage, calcStagingLayout, buildOtaSegment, hexOf,
   });
 })();
 </script>
@@ -678,7 +701,12 @@ pre.log {
     const port = await navigator.serial.requestPort({ filters: [F.USB_ZMK] });
     const sess = await openSerialSmp(port);
     try {
-      await sess.request(F.SMP.READ, probeGroup, 0, {}, 2500);
+      if (probeGroup === F.SMP.GROUP_FLASH) {
+        const r = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: 0, len: 64 }, 2500);
+        if (r.rc || !r.data) throw new Error("flash_mgmt group 64 refused read (rc=" + r.rc + ")");
+      } else {
+        await sess.request(F.SMP.READ, probeGroup, 0, {}, 2500);
+      }
       return sess;
     } catch (e) {
       await sess.close();
@@ -975,6 +1003,7 @@ pre.log {
       const data = localBridgeBin || await fetchVerified(manifest.bridge);
       const info = F.parseTelinkHeader(data);
       if (!info.ok) throw new Error(info.error);
+      if (data.length > 262144) throw new Error(`Bridge image too large (${data.length} B > 256 KB Bank 1 limit)!`);
       if (!confirm(`Flash OTA Bridge (${data.length} B) to stock keyboard?`)) return;
 
       $("hid-prog-wrap").hidden = false;
@@ -1006,12 +1035,29 @@ pre.log {
   });
 
   /* ---- SHARED GROUP 64 (flash_mgmt) BACKUP & STAGE/VERIFY/COMMIT ---- */
-  async function runFlashBackup(sess, progEl, txtEl, wrapEl) {
+  async function runFlashBackup(sess, progEl, txtEl, wrapEl, stockOnly = false) {
     wrapEl.hidden = false;
-    const total = F.FLASH.PROTECTED_START;
+    let total = F.FLASH.PROTECTED_START;
+    let filename = "tlsr9511_full_flash_backup.bin";
+    if (stockOnly) {
+      const h = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: 0, len: 64 }, 5000);
+      if (!h.rc && h.data && h.data.length >= 0x28) {
+        const hdr = F.parseTelinkHeader(h.data);
+        if (hdr.hasTlnk && hdr.otaSize >= 0x1000 && hdr.otaSize <= 0x40000) {
+          total = hdr.otaSize;
+          log(`Detected Stock TLNK image at 0x0 (${total} B). Dumping restorable Stock firmware...`);
+        } else {
+          total = 0x40000;
+          log("Dumping Bank 0 (256 KB) as Stock backup...");
+        }
+      } else {
+        total = 0x40000;
+      }
+      filename = "tlsr9511_stock_backup.bin";
+    }
     const out = new Uint8Array(total);
     const t0 = performance.now();
-    log(`Reading ${total} B (0x00000..0xFE000) via flash_mgmt...`);
+    log(`Reading ${total} B (0x00000..0x${total.toString(16).toUpperCase()}) via flash_mgmt...`);
     for (let off = 0; off < total; off += F.FLASH.WRITE_CHUNK) {
       const len = Math.min(F.FLASH.WRITE_CHUNK, total - off);
       const r = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off, len }, 5000);
@@ -1024,10 +1070,10 @@ pre.log {
       }
     }
     const blob = new Blob([out], { type: "application/octet-stream" });
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "tlsr9511_flash_backup.bin" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    log("Backup saved as tlsr9511_flash_backup.bin.");
+    log(`Backup saved as ${filename} (${total} B).`);
   }
 
   async function runFlashStageCommit(sess, data, progEl, txtEl, wrapEl) {
@@ -1089,14 +1135,14 @@ pre.log {
   $("btn-br-connect").addEventListener("click", async () => {
     try {
       if (brSess) await brSess.close();
-      brSess = await pickAndConnectSerial(F.SMP.GROUP_OS);
-      log("Connected to Bridge via Web Serial.");
+      brSess = await pickAndConnectSerial(F.SMP.GROUP_FLASH);
+      log("Connected to Bridge via Web Serial (flash_mgmt group 64 verified).");
       updateButtons();
     } catch (e) { log("Bridge connect error: " + e.message); }
   });
   $("btn-br-disc").addEventListener("click", async () => { if (brSess) await brSess.close(); brSess = null; updateButtons(); });
   $("chk-backup-done").addEventListener("change", updateButtons);
-  $("btn-br-backup").addEventListener("click", () => runFlashBackup(brSess, $("br-prog"), $("br-prog-txt"), $("br-prog-wrap")).then(() => {
+  $("btn-br-backup").addEventListener("click", () => runFlashBackup(brSess, $("br-prog"), $("br-prog-txt"), $("br-prog-wrap"), true).then(() => {
     $("chk-backup-done").checked = true;
     $("br-backup-ok").hidden = false;
     updateButtons();
@@ -1111,20 +1157,30 @@ pre.log {
   });
 
   $("file-restore-fw").addEventListener("change", async () => {
-    localRestoreBin = await readFileInput($("file-restore-fw"));
-    if (localRestoreBin) {
-      const layout = F.calcStagingLayout(localRestoreBin.length);
-      $("restore-fw-info").textContent = layout.ok ? `Ready (${localRestoreBin.length} B)` : layout.error;
-      if (!layout.ok) localRestoreBin = null;
-    } else $("restore-fw-info").textContent = "";
+    const raw = await readFileInput($("file-restore-fw"));
+    if (raw) {
+      const norm = F.normalizeRestoreImage(raw);
+      if (norm.ok) {
+        localRestoreBin = norm.data;
+        $("restore-fw-info").textContent = norm.trimmed
+          ? `Full dump auto-trimmed to TLNK Stock image (${norm.data.length} B)`
+          : `Ready (${norm.data.length} B)`;
+      } else {
+        localRestoreBin = null;
+        $("restore-fw-info").textContent = norm.error;
+      }
+    } else {
+      localRestoreBin = null;
+      $("restore-fw-info").textContent = "";
+    }
     updateButtons();
   });
 
   $("btn-rst-connect").addEventListener("click", async () => {
     try {
       if (rstSess) await rstSess.close();
-      rstSess = await pickAndConnectSerial(F.SMP.GROUP_OS);
-      log("Connected via Web Serial for Backup / Restore.");
+      rstSess = await pickAndConnectSerial(F.SMP.GROUP_FLASH);
+      log("Connected via Web Serial (flash_mgmt group 64 verified).");
       updateButtons();
     } catch (e) { log("Connect error: " + e.message); }
   });

@@ -49,9 +49,15 @@ check("MCUboot header valid", mh.ok && mh.version === "0.4.1" && mh.hashRangeEnd
 check("MCUboot rejects non-MCUboot bytes", !F.parseMcubootHeader(new Uint8Array(64)).ok);
 
 // 4. Telink TLNK header parser & OTA segment builder
-const fakeTlnk = new Uint8Array(64);
+const fakeTlnk = new Uint8Array(0x20000);
 fakeTlnk.set(F.TLNK_MAGIC, 0x20);
-check("TLNK magic detected", F.parseTelinkHeader(fakeTlnk).ok);
+new DataView(fakeTlnk.buffer).setUint32(0x18, 0x20000, true);
+new DataView(fakeTlnk.buffer).setUint32(0x20000 - 4, 0x12345678, true);
+check("TLNK magic & CRC32 detected", F.parseTelinkHeader(fakeTlnk).ok);
+const fullDump = new Uint8Array(0xfe000);
+fullDump.set(fakeTlnk, 0);
+const norm = F.normalizeRestoreImage(fullDump);
+check("Full 1016 KB dump auto-trims to TLNK ota_size for restore", norm.ok && norm.trimmed && norm.data.length === 0x20000);
 const seg = F.buildOtaSegment(Uint8Array.from([0xaa, 0xbb]), 0);
 check("OTA segment index, padding & CRC16", seg.length === 20 && seg[0] === 0 && seg[2] === 0xaa && seg[3] === 0xbb && seg[4] === 0xff && ((seg[18] | (seg[19] << 8)) === F.crc16Telink(seg.subarray(0, 18))));
 
