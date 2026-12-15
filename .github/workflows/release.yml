@@ -167,10 +167,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
         run: |
+          cp web/config/index.html dist/rainy75-config.html
+          cp web/flasher/index.html dist/tlsr9511-webflasher.html
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/firmware/* web/config/index.html web/flasher/index.html --clobber
+            gh release upload "$TAG" dist/firmware/* dist/rainy75-config.html dist/tlsr9511-webflasher.html --clobber
           else
-            gh release create "$TAG" dist/firmware/* web/config/index.html web/flasher/index.html \
+            gh release create "$TAG" dist/firmware/* dist/rainy75-config.html dist/tlsr9511-webflasher.html \
+              --target "$GITHUB_SHA" \
               --title "TLSR9511 ZMK $TAG" \
               --generate-notes
           fi
