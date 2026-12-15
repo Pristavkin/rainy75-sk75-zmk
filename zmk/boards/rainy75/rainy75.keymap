@@ -34,9 +34,9 @@
 #endif
 
 /* Bottom-right modifiers right of Space:
- *   - Rainy 75 ISO/ANSI: RC(5,9)=RAlt, RC(5,10)=Fn,   RC(5,11)=RCtrl (83 keys)
- *   - Womier SK75 ISO:   RC(5,10)=AltGr, RC(5,11)=Fn (82 keys, RC(5,9) omitted in DTS) */
-#ifdef SK75_ISO
+ *   - Rainy 75: RC(5,9)=RAlt, RC(5,10)=Fn,   RC(5,11)=RCtrl (83 keys ISO / 82 ANSI)
+ *   - Womier SK75: RC(5,10)=AltGr, RC(5,11)=Fn (RC(5,9) omitted in DTS) */
+#ifdef SK75_BOARD
 #define K_RMOD_DEF   &kp RALT  &mo 1
 #define K_RMOD_FN    &trans    &trans
 #else

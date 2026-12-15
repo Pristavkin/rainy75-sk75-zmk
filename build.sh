@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build ZMK firmware for Rainy 75 Pro / Womier SK75
-# Usage: ./build.sh [-p] [-v] [-m] [-c] [-o] [-b] [-a] (--iso | --ansi | --sk75-iso) [--blob | --privacy] [--rf24g] [--test-image]
+# Usage: ./build.sh [-p] [-v] [-m] [-c] [-o] [-b] [-a] [--rainy75 | --sk75] (--iso | --ansi) [--blob | --privacy] [--rf24g] [--test-image]
 #   -p  pristine build (clean rebuild)
 #   -v  verbose output
 #   -m  build MCUboot bootloader
@@ -8,8 +8,12 @@
 #   -o  create OTA-ready image (combined + Telink header + CRC32)
 #   -b  build OTA bridge (monolithic, for stock-to-ZMK transition)
 #   -a  all: MCUboot + app + combined + OTA + bridge
-#   --iso / --ansi / --sk75-iso  physical layout, REQUIRED for any app build (no default)
-#                    e.g. ./build.sh -pa --iso   or   ./build.sh -pa --sk75-iso
+#   --rainy75 / --sk75  keyboard hardware target (default: --rainy75)
+#   --iso / --ansi      physical layout, REQUIRED for any app build (no default)
+#                       e.g. ./build.sh -pa --rainy75 --iso
+#                            ./build.sh -pa --sk75 --iso --rf24g
+#                            ./build.sh -pa --sk75 --ansi --rf24g
+#   --sk75-iso          convenience alias for --sk75 --iso
 #   (default) the open BLE link layer (issue #13), no binary blob is fetched or linked
 #   --blob    opt in to the proprietary Telink BLE blob instead (fetched on demand)
 #   --openll  accepted no-op alias (the open controller is the default)
@@ -35,7 +39,8 @@ BUILD_COMBINED=0
 BUILD_OTA=0
 BUILD_BRIDGE=0
 BUILD_APP=1
-LAYOUT=""             # "iso", "ansi", or "sk75-iso" — REQUIRED for app builds, no default
+BOARD_TARGET=""       # "rainy75" (default) or "sk75"
+LAYOUT=""             # "iso" or "ansi" — REQUIRED for app builds, no default
 DTS_DEFINES=""        # preprocessor -D flags passed via -DDTS_EXTRA_CPPFLAGS
 EXTRA_CMAKE_FLAGS=""  # extra -D flags for CMake (e.g. ANSI Kconfig)
 APP_CONF="$(pwd)/conf/app.conf"
@@ -227,11 +232,13 @@ for tree in "${PATCH_TREES[@]}"; do
     apply_patches "$tree"
 done
 
-# Allow long forms --iso / --ansi / --sk75-iso as aliases for -I / -A / -S.
+# Allow long forms for board (--rainy75 / --sk75) and layout (--iso / --ansi).
 ARGS=(); for a in "$@"; do case "$a" in
+    --rainy75)  ARGS+=("-N");;
+    --sk75)     ARGS+=("-K");;
     --iso)      ARGS+=("-I");;
     --ansi)     ARGS+=("-A");;
-    --sk75-iso) ARGS+=("-S");;
+    --sk75-iso) ARGS+=("-K" "-I");;
     --openll)   ARGS+=("-O");;
     --blob)     ARGS+=("-B");;
     --privacy)  ARGS+=("-Y");;
@@ -241,7 +248,7 @@ ARGS=(); for a in "$@"; do case "$a" in
 esac; done
 set -- "${ARGS[@]}"
 
-while getopts "pvmcobaIASOYBTR" opt; do
+while getopts "pvmcobaNKIASOYBTR" opt; do
     case $opt in
         p) PRISTINE="-p" ;;
         v) VERBOSE_CMAKE="-DCMAKE_VERBOSE_MAKEFILE=ON" ;;
@@ -250,27 +257,46 @@ while getopts "pvmcobaIASOYBTR" opt; do
         o) BUILD_OTA=1 ;;
         b) BUILD_BRIDGE=1; BUILD_APP=0 ;;
         a) BUILD_MCUBOOT=1; BUILD_COMBINED=1; BUILD_OTA=1; BUILD_BRIDGE=1; BUILD_APP=1 ;;
-        I) [ -n "$LAYOUT" ] && [ "$LAYOUT" != iso ] && { echo "Error: layout flags are mutually exclusive" >&2; exit 1; }; LAYOUT="iso" ;;
-        A) [ -n "$LAYOUT" ] && [ "$LAYOUT" != ansi ] && { echo "Error: layout flags are mutually exclusive" >&2; exit 1; }; LAYOUT="ansi"; DTS_DEFINES="$DTS_DEFINES -DRAINY75_ANSI"; EXTRA_CMAKE_FLAGS="$EXTRA_CMAKE_FLAGS -DCONFIG_RAINY_RGB_ANSI_LEDMAP=y" ;;
-        S) [ -n "$LAYOUT" ] && [ "$LAYOUT" != sk75-iso ] && { echo "Error: layout flags are mutually exclusive" >&2; exit 1; }; LAYOUT="sk75-iso"; DTS_DEFINES="$DTS_DEFINES -DSK75_ISO"; APP_CONF="$APP_CONF;$(pwd)/conf/sk75.conf" ;;
+        N) [ -n "$BOARD_TARGET" ] && [ "$BOARD_TARGET" != rainy75 ] && { echo "Error: board flags (--rainy75 / --sk75) are mutually exclusive" >&2; exit 1; }; BOARD_TARGET="rainy75" ;;
+        K) [ -n "$BOARD_TARGET" ] && [ "$BOARD_TARGET" != sk75 ] && { echo "Error: board flags (--rainy75 / --sk75) are mutually exclusive" >&2; exit 1; }; BOARD_TARGET="sk75" ;;
+        I) [ -n "$LAYOUT" ] && [ "$LAYOUT" != iso ] && { echo "Error: layout flags (--iso / --ansi) are mutually exclusive" >&2; exit 1; }; LAYOUT="iso" ;;
+        A) [ -n "$LAYOUT" ] && [ "$LAYOUT" != ansi ] && { echo "Error: layout flags (--iso / --ansi) are mutually exclusive" >&2; exit 1; }; LAYOUT="ansi" ;;
+        S) [ -n "$BOARD_TARGET" ] && [ "$BOARD_TARGET" != sk75 ] && { echo "Error: board flags are mutually exclusive" >&2; exit 1; }; [ -n "$LAYOUT" ] && [ "$LAYOUT" != iso ] && { echo "Error: layout flags are mutually exclusive" >&2; exit 1; }; BOARD_TARGET="sk75"; LAYOUT="iso" ;;
         O) echo "Note: --openll is a no-op, the open controller is the default." >&2 ;;
         B) USE_BLOB=1 ;;
         Y) USE_PRIVACY=1 ;;
         T) USE_TEST_IMAGE=1 ;;
         R) USE_RF24G=1 ;;
-        *) echo "Usage: $0 [-p] [-v] [-m] [-c] [-o] [-b] [-a] (--iso | --ansi | --sk75-iso) [--blob | --privacy] [--rf24g] [--test-image]"; exit 1 ;;
+        *) echo "Usage: $0 [-p] [-v] [-m] [-c] [-o] [-b] [-a] [--rainy75 | --sk75] (--iso | --ansi) [--blob | --privacy] [--rf24g] [--test-image]"; exit 1 ;;
     esac
 done
+
+# Default board to rainy75 for upstream compatibility when only --iso/--ansi is passed.
+BOARD_TARGET="${BOARD_TARGET:-rainy75}"
 
 # The app build needs an explicit physical layout — no silent default (an ANSI
 # owner must not get an ISO build by accident, and vice-versa).
 if [ "$BUILD_APP" -eq 1 ] && [ -z "$LAYOUT" ]; then
-    echo "Error: choose a layout for the app build: --iso, --ansi, or --sk75-iso" >&2
-    echo "  ./build.sh -pa --iso       # Rainy 75 Pro ISO DE (83 LEDs)" >&2
-    echo "  ./build.sh -pa --ansi      # Rainy 75 Pro ANSI   (81 LEDs)" >&2
-    echo "  ./build.sh -pa --sk75-iso  # Womier SK75 ISO DE  (82 LEDs)" >&2
+    echo "Error: choose a layout for the app build: --iso or --ansi (optional board: --rainy75 | --sk75)" >&2
+    echo "  ./build.sh -pa --rainy75 --iso    # Rainy 75 Pro ISO DE (83 LEDs)" >&2
+    echo "  ./build.sh -pa --rainy75 --ansi   # Rainy 75 Pro ANSI   (81 LEDs)" >&2
+    echo "  ./build.sh -pa --sk75 --iso       # Womier SK75 ISO DE  (82 LEDs)" >&2
+    echo "  ./build.sh -pa --sk75 --ansi      # Womier SK75 ANSI    (81 LEDs)" >&2
     exit 1
 fi
+
+if [ "$BOARD_TARGET" = "sk75" ]; then
+    DTS_DEFINES="$DTS_DEFINES -DSK75_BOARD"
+    APP_CONF="$APP_CONF;$(pwd)/conf/sk75.conf"
+fi
+if [ "$LAYOUT" = "ansi" ]; then
+    DTS_DEFINES="$DTS_DEFINES -DRAINY75_ANSI"
+fi
+case "${BOARD_TARGET}:${LAYOUT}" in
+    rainy75:ansi) EXTRA_CMAKE_FLAGS="$EXTRA_CMAKE_FLAGS -DCONFIG_RAINY_RGB_ANSI_LEDMAP=y" ;;
+    sk75:iso)     EXTRA_CMAKE_FLAGS="$EXTRA_CMAKE_FLAGS -DCONFIG_RAINY_RGB_SK75_ISO_LEDMAP=y" ;;
+    sk75:ansi)    EXTRA_CMAKE_FLAGS="$EXTRA_CMAKE_FLAGS -DCONFIG_RAINY_RGB_SK75_ANSI_LEDMAP=y" ;;
+esac
 
 # The open controller is the default: conf/openll.conf (controller choice, power
 # counters, long-PDU buffers) is part of its configuration. --blob keeps the
@@ -329,7 +355,7 @@ fi
 
 # ── App build ──────────────────────────────────────────────────
 if [ "$BUILD_APP" -eq 1 ]; then
-    echo "=== Building ZMK app ($(echo "$LAYOUT" | tr a-z A-Z) layout) ==="
+    echo "=== Building ZMK app ($(echo "${BOARD_TARGET} ${LAYOUT}" | tr a-z A-Z)) ==="
     DTS_CPP_ARG=()
     if [ -n "$DTS_DEFINES" ]; then
         # Zephyr CMake treats DTS_EXTRA_CPPFLAGS as a semicolon-separated list

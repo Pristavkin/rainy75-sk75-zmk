@@ -31,7 +31,7 @@ static void set_real_fn_keys(void) {
 #define POS_F4    4
 #define POS_F5    5
 #define POS_NUM(i) (16 + (i)) /* number row 1..0 */
-#ifdef CONFIG_RAINY_RGB_ANSI_LEDMAP
+#if defined(CONFIG_RAINY_RGB_ANSI_LEDMAP) || defined(CONFIG_RAINY_RGB_SK75_ANSI_LEDMAP)
 #define POS_ENTER 56          /* ANSI wide Enter */
 #else
 #define POS_ENTER 43          /* ISO Enter */

@@ -33,6 +33,21 @@ static const uint8_t pos_to_led[RRGB_N] = {
      * one: 78->76, 79->77, 80..82 (arrows) -> 78,79,80. Last real LED is 80;
      * ISO's led 81/82 do not exist on ANSI. */
 };
+#elif defined(CONFIG_RAINY_RGB_SK75_ANSI_LEDMAP)
+/* Womier SK75 ANSI strip (81 physical keys / 81 LEDs):
+ * Omits the ISO <> (NUBS) key at pos 60 (parked on LShift's LED 59) AND omits
+ * RC(5,9) right of Space in the SK75 DTS transform, so pos 61..76 map to
+ * LEDs 60..75 and pos 77..81 (AltGr/Fn/Left/Down/Right) map to LEDs 76..80.
+ * Unused slot 82 parks safely on led 80. */
+static const uint8_t pos_to_led[RRGB_N] = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
+    36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 47, 48,
+    49, 50, 51, 52, 53, 54, 55, 56, 57, 44, 58, 59,
+    59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70,
+    71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 80,
+};
 #elif defined(CONFIG_RAINY_RGB_SK75_ISO_LEDMAP)
 /* Womier SK75 ISO-DE strip (82 physical keys / 82 LEDs, hardware-verified):
  * Keeps the ISO <> (NUBS) key and its LED at chain index 60 (pos 60 -> led 60),
@@ -64,7 +79,7 @@ static const uint8_t pos_to_led[RRGB_N] = {
 
 /* led index -> normalized physical XY (uniform scale by max x-center=1575,
  * so a circular ripple stays circular; y-centers span 0..91). */
-#ifdef CONFIG_RAINY_RGB_ANSI_LEDMAP
+#if defined(CONFIG_RAINY_RGB_ANSI_LEDMAP) || defined(CONFIG_RAINY_RGB_SK75_ANSI_LEDMAP)
 /* ANSI: chain compacted past BOTH omitted LEDs (ISO's led 60 = <> and
  * led 77 = right of Space): leds 60..75 sit where ISO's 61..76 do, leds
  * 76..80 where ISO's 78..82 do. Indices 81/82 have no physical LED
@@ -84,6 +99,21 @@ static const struct led_xy led_positions[RRGB_N] = {
     {142,74}, {158,74}, {174,74}, {190,74}, {215,74}, {239,74},
     {11,91}, {32,91}, {53,91}, {113,91}, {188,91}, {204,91},
     {223,91}, {239,91}, {255,91}, {255,91}, {255,91},
+};
+#elif defined(CONFIG_RAINY_RGB_SK75_ANSI_LEDMAP)
+/* Womier SK75 ANSI strip (81 physical keys / 81 LEDs):
+ * Omits the ISO <> (NUBS) key at pos 60 (parked on LShift's LED 59) AND omits
+ * RC(5,9) right of Space in the SK75 DTS transform, so pos 61..76 map to
+ * LEDs 60..75 and pos 77..81 (AltGr/Fn/Left/Down/Right) map to LEDs 76..80.
+ * Unused slot 82 parks safely on led 80. */
+static const uint8_t pos_to_led[RRGB_N] = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
+    36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 47, 48,
+    49, 50, 51, 52, 53, 54, 55, 56, 57, 44, 58, 59,
+    59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70,
+    71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 80,
 };
 #elif defined(CONFIG_RAINY_RGB_SK75_ISO_LEDMAP)
 /* Womier SK75 ISO-DE: chain keeps ISO's led 60 (<>) and omits only ISO's

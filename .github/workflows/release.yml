@@ -1,4 +1,4 @@
-# Build the full TLSR9511 ZMK firmware matrix (Rainy 75 ISO/ANSI & Womier SK75 ISO,
+# Build the full TLSR9511 ZMK firmware matrix (Rainy 75 ISO/ANSI & Womier SK75 ISO/ANSI,
 # with and without 2.4 GHz dongle support, plus MCUboot + OTA bridge), generate
 # manifest.json with SHA-256 checksums, publish a GitHub Release, and deploy the
 # WebFlasher + firmware bundle to GitHub Pages (same-origin, zero CORS issues).
@@ -97,12 +97,14 @@ jobs:
             rm -rf "build-${id}"
           }
 
-          build_variant rainy75-iso        --iso
-          build_variant rainy75-iso-rf24g  --iso --rf24g
-          build_variant rainy75-ansi       --ansi
-          build_variant rainy75-ansi-rf24g --ansi --rf24g
-          build_variant sk75-iso           --sk75-iso
-          build_variant sk75-iso-rf24g     --sk75-iso --rf24g
+          build_variant rainy75-iso        --rainy75 --iso
+          build_variant rainy75-iso-rf24g  --rainy75 --iso --rf24g
+          build_variant rainy75-ansi       --rainy75 --ansi
+          build_variant rainy75-ansi-rf24g --rainy75 --ansi --rf24g
+          build_variant sk75-iso           --sk75 --iso
+          build_variant sk75-iso-rf24g     --sk75 --iso --rf24g
+          build_variant sk75-ansi          --sk75 --ansi
+          build_variant sk75-ansi-rf24g    --sk75 --ansi --rf24g
 
       - name: Generate manifest.json with SHA-256 checksums
         env:
@@ -124,6 +126,8 @@ jobs:
           variants = [
               ("sk75-iso-rf24g",     "Womier SK75",  "ISO-DE (82-key)", True,  "Womier SK75 ISO-DE + 2.4 GHz Dongle"),
               ("sk75-iso",           "Womier SK75",  "ISO-DE (82-key)", False, "Womier SK75 ISO-DE (USB + BLE)"),
+              ("sk75-ansi-rf24g",    "Womier SK75",  "ANSI (81-key)",   True,  "Womier SK75 ANSI + 2.4 GHz Dongle"),
+              ("sk75-ansi",          "Womier SK75",  "ANSI (81-key)",   False, "Womier SK75 ANSI (USB + BLE)"),
               ("rainy75-iso-rf24g",  "Rainy 75 Pro", "ISO-DE (83-key)", True,  "Rainy 75 Pro ISO-DE + 2.4 GHz Dongle"),
               ("rainy75-iso",        "Rainy 75 Pro", "ISO-DE (83-key)", False, "Rainy 75 Pro ISO-DE (USB + BLE)"),
               ("rainy75-ansi-rf24g", "Rainy 75 Pro", "ANSI (81-key)",   True,  "Rainy 75 Pro ANSI + 2.4 GHz Dongle"),

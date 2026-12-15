@@ -56,8 +56,10 @@ new DataView(fakeTlnk.buffer).setUint32(0x20000 - 4, 0x12345678, true);
 check("TLNK magic & CRC32 detected", F.parseTelinkHeader(fakeTlnk).ok);
 const fullDump = new Uint8Array(0xfe000);
 fullDump.set(fakeTlnk, 0);
+fullDump[0x20] = 0x00; /* simulate dual-bank OTA cleared boot flag from Bridge */
 const norm = F.normalizeRestoreImage(fullDump);
-check("Full 1016 KB dump auto-trims to TLNK ota_size for restore", norm.ok && norm.trimmed && norm.data.length === 0x20000);
+check("Bridge backup with cleared 0x20 auto-repairs to 0x4B and trims to ota_size",
+  norm.ok && norm.trimmed && norm.repaired && norm.data.length === 0x20000 && norm.data[0x20] === 0x4b);
 const seg = F.buildOtaSegment(Uint8Array.from([0xaa, 0xbb]), 0);
 check("OTA segment index, padding & CRC16", seg.length === 20 && seg[0] === 0 && seg[2] === 0xaa && seg[3] === 0xbb && seg[4] === 0xff && ((seg[18] | (seg[19] << 8)) === F.crc16Telink(seg.subarray(0, 18))));
 

@@ -2,8 +2,8 @@
 
 Open-source **[ZMK](https://zmk.dev) firmware** for Telink TLSR9511 (B91, RISC-V) keyboards —
 extended from **[`scholzri/rainy75-zmk`](https://github.com/scholzri/rainy75-zmk)** with:
-- **Womier SK75 ISO-DE** 82-key / 82-LED board target (`--sk75-iso`)
-- **Clean-room 2.4 GHz Evision USB dongle** support (`--rf24g`, 1000 Hz, zero proprietary blobs, live `Fn+F4` pairing)
+- **Womier SK75** board target (`--sk75 --iso` / `--sk75 --ansi`, 82/81 keys & LEDs; `--sk75-iso` alias)
+- **Clean-room 2.4 GHz Evision USB dongle** support (`--rf24g`, 1000 Hz, zero proprietary blobs, live `Fn+F4` pairing — available for both Rainy 75 Pro and Womier SK75, ISO & ANSI)
 - **ZMK Studio UX** enhancements (`RGB & Battery`, `Profile 1..3`, `2.4GHz Output`, 4 configurable layers)
 - **Browser WebFlasher** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/)) & **Web Settings Configurator** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/config/))
 - **Automated GitHub Actions Releases** with prebuilt firmware images & SHA-256 `manifest.json` ([Releases](https://github.com/jfiedelak/rainy75-sk75-zmk/releases))
@@ -20,7 +20,7 @@ extended from **[`scholzri/rainy75-zmk`](https://github.com/scholzri/rainy75-zmk
 > ### ⚠️ Warning — Flash at Your Own Risk & Hardware Test Status
 >
 > - **Flashing firmware can brick your keyboard.** This is unofficial, community open-source firmware provided **AS-IS with NO WARRANTY** (see [LICENSE](LICENSE)). Always download and keep a **backup of your stock firmware** before flashing. A failed or wrong flash can render the keyboard unresponsive, requiring hardware recovery via the **SWS** pads with a Telink burning board ([recovery guide](docs/recovery.md)). **Proceed strictly at your own risk.**
-> - **Hardware test status:** In this fork, **only the Womier SK75 ISO-DE with the 2.4 GHz Evision dongle (`--sk75-iso --rf24g`)** has been **hardware-tested and verified**. Rainy 75 Pro ISO/ANSI targets are inherited from upstream (`scholzri/rainy75-zmk`) and compiled by CI, but **2.4 GHz (`--rf24g`) on Rainy 75 Pro hardware has not been tested in this fork**.
+> - **Hardware test status:** In this fork, **only the Womier SK75 ISO-DE with the 2.4 GHz Evision dongle (`--sk75 --iso --rf24g`)** has been **hardware-tested and verified**. Womier SK75 ANSI (`--sk75 --ansi`) and Rainy 75 Pro ISO/ANSI targets (`--rainy75 --iso` / `--rainy75 --ansi`, with and without `--rf24g`) are compiled by CI, but **2.4 GHz (`--rf24g`) on Rainy 75 Pro hardware and SK75 ANSI hardware have not been tested in this fork**.
 > - **Not affiliated** with or endorsed by **Womier**, **Wobkey**, **Telink**, or **Evision**.
 
 ---
@@ -64,12 +64,16 @@ Use **Chrome or Edge** on desktop (Web Serial / WebHID / Web Bluetooth):
 
 ## Hardware Test Status
 
-| Target | Build Flag | CI Build | Hardware Tested in This Fork |
+| Target | Build Flags | CI Build | Hardware Tested in This Fork |
 |---|---|---|---|
-| **Womier SK75 ISO-DE + 2.4 GHz** | `--sk75-iso --rf24g` | ✅ | ✅ **Verified** (USB, BLE, 2.4 GHz dongle, RGB, Deep Sleep, ZMK Studio, Web Config, WebFlasher) |
-| **Womier SK75 ISO-DE (USB + BLE)** | `--sk75-iso` | ✅ | ⚠️ Untested without `--rf24g` (same board/LED map) |
-| **Rainy 75 Pro ISO-DE / ANSI (USB + BLE)** | `--iso` / `--ansi` | ✅ | ℹ️ Upstream-verified in `scholzri/rainy75-zmk` |
-| **Rainy 75 Pro ISO-DE / ANSI + 2.4 GHz** | `--iso --rf24g` / `--ansi --rf24g` | ✅ | ❌ **Not hardware-tested yet** |
+| **Womier SK75 ISO-DE + 2.4 GHz** | `--sk75 --iso --rf24g` | ✅ | ✅ **Verified** (USB, BLE, 2.4 GHz dongle, RGB, Deep Sleep, ZMK Studio, Web Config, WebFlasher) |
+| **Womier SK75 ISO-DE (USB + BLE)** | `--sk75 --iso` | ✅ | ⚠️ Untested without `--rf24g` (same board/LED map) |
+| **Womier SK75 ANSI + 2.4 GHz** | `--sk75 --ansi --rf24g` | ✅ | ❌ **Not hardware-tested yet** |
+| **Womier SK75 ANSI (USB + BLE)** | `--sk75 --ansi` | ✅ | ❌ **Not hardware-tested yet** |
+| **Rainy 75 Pro ISO-DE (USB + BLE)** | `--rainy75 --iso` | ✅ | ℹ️ Upstream-verified in `scholzri/rainy75-zmk` |
+| **Rainy 75 Pro ISO-DE + 2.4 GHz** | `--rainy75 --iso --rf24g` | ✅ | ❌ **Not hardware-tested yet** |
+| **Rainy 75 Pro ANSI (USB + BLE)** | `--rainy75 --ansi` | ✅ | ℹ️ Upstream-verified in `scholzri/rainy75-zmk` |
+| **Rainy 75 Pro ANSI + 2.4 GHz** | `--rainy75 --ansi --rf24g` | ✅ | ❌ **Not hardware-tested yet** |
 
 ---
 
@@ -94,7 +98,7 @@ Use **Chrome or Edge** on desktop (Web Serial / WebHID / Web Bluetooth):
 | **Change RGB / Sleep / 2.4 GHz Settings** | Open the **[Settings Configurator](https://jfiedelak.github.io/rainy75-sk75-zmk/config/)** (USB or Bluetooth). |
 | **Edit Keymap Live** | Open **[ZMK Studio](https://zmk.studio)** and press **`Fn+ESC`** to unlock. |
 | **Controls & Shortcuts** | See [docs/usage.md](docs/usage.md) and [docs/sk75-iso-rf24g.md](docs/sk75-iso-rf24g.md). |
-| **Build from Source** | `./build.sh -pa --sk75-iso --rf24g` (or `--iso` / `--ansi`; requires Zephyr SDK 0.17.0 + `west`, see [INSTALL.md](INSTALL.md)). |
+| **Build from Source** | `./build.sh -pa --sk75 --iso --rf24g` (or `--rainy75` / `--sk75` with `--iso` / `--ansi` and optional `--rf24g`; requires Zephyr SDK 0.17.0 + `west`, see [INSTALL.md](INSTALL.md)). |
 | **Recover a Bricked Board** | Hardware SWS recovery with a Telink burning board — [docs/recovery.md](docs/recovery.md). |
 
 ---

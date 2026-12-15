@@ -125,8 +125,8 @@ pre.log {
   <section id="tab-install" class="card">
     <h2>1. First-Time Install: Stock Evision Firmware -&gt; ZMK</h2>
     <p class="help">Replaces the factory Evision firmware over USB using the exact two-stage protocol from <code>install_zmk.sh</code>, <code>ota_flasher.py</code>, and <code>restore_original.py</code> — without opening the case or using a hardware programmer. Follow the 3 steps in order — <strong>do not skip the Stock Backup in Step 2!</strong></p>
-    <div class="banner warn">
-      <strong>Verification note:</strong> Stage 1 (WebHID) and Stage 2 (Web Serial Group 64) are 1:1 browser ports of the hardware-verified Python scripts (<code>ota_flasher.py</code> / <code>restore_original.py</code>), but the browser WebHID Stage 1 path has not yet been live-tested on a fresh Stock keyboard.
+    <div class="banner ok">
+      <strong>Hardware-verified end-to-end:</strong> The complete browser flow (Stock -&gt; WebHID Bridge -&gt; Stock Backup -&gt; ZMK <code>combined.bin</code> -&gt; Stock Restore) has been live-verified on a <strong>Womier SK75 ISO-DE + 2.4 GHz Dongle</strong>.
     </div>
 
     <div class="step">
@@ -534,17 +534,33 @@ pre.log {
       error: !hasTlnk ? "Missing TLNK magic at 0x20" : (!crcValid ? "Invalid Telink CRC32" : null) };
   }
 
-  /* If a full 1016 KB flash dump is provided for Stock Restore, trim cleanly to
-   * the TLNK ota_size from 0x18 so it fits in the 0x80000..0xFE000 staging area. */
-  function normalizeRestoreImage(data) {
-    const layout = calcStagingLayout(data.length);
-    if (layout.ok) return { ok: true, data, trimmed: false };
-    const hdr = parseTelinkHeader(data);
-    if (hdr.hasTlnk && hdr.otaSize >= 0x1000 && hdr.otaSize <= data.length) {
-      const sub = data.subarray(0, hdr.otaSize);
-      const subLayout = calcStagingLayout(sub.length);
-      if (subLayout.ok) return { ok: true, data: sub, trimmed: true };
+  /* Telink dual-bank OTA clears byte 0x20 from 0x4B ('K') to 0x00 when booting
+   * the Bridge from Bank 1 (0x40000). Detect both active 'KNLT' and cleared
+   * '\0NLT' so backups dumped from the Bridge can be auto-repaired & trimmed. */
+  function isClearedTlnk(data) {
+    return data.length >= 0x24 && data[0x20] === 0x00 && data[0x21] === 0x4e && data[0x22] === 0x4c && data[0x23] === 0x54;
+  }
+
+  function repairStockBackup(data) {
+    const out = new Uint8Array(data);
+    let repaired = false;
+    if (isClearedTlnk(out)) {
+      out[0x20] = 0x4b; /* restore TLNK boot flag */
+      repaired = true;
     }
+    const hdr = parseTelinkHeader(out);
+    if (hdr.hasTlnk && hdr.otaSize >= 0x1000 && hdr.otaSize <= out.length) {
+      return { data: out.subarray(0, hdr.otaSize), repaired, trimmed: hdr.otaSize < out.length, hdr };
+    }
+    return { data: out, repaired, trimmed: false, hdr };
+  }
+
+  /* If a full 1016 KB flash dump or Bank-0 backup with cleared 0x20 is provided
+   * for Stock Restore, auto-repair byte 0x20 and trim to TLNK ota_size. */
+  function normalizeRestoreImage(data) {
+    const rep = repairStockBackup(data);
+    const layout = calcStagingLayout(rep.data.length);
+    if (layout.ok) return { ok: true, data: rep.data, trimmed: rep.trimmed, repaired: rep.repaired };
     return { ok: false, error: layout.error };
   }
 
@@ -580,7 +596,7 @@ pre.log {
     USB_ZMK, HID_STOCK, HID_DONGLE_PID, BLE, SMP, FLASH, MCUBOOT_MAGIC, TLNK_MAGIC,
     crc16Xmodem, crc16Telink, cborEncode, cborDecode, smpFrame, smpParse,
     smpSerialEncode, SerialDecoder, BleDecoder,
-    parseMcubootHeader, parseTelinkHeader, normalizeRestoreImage, calcStagingLayout, buildOtaSegment, hexOf,
+    parseMcubootHeader, parseTelinkHeader, isClearedTlnk, repairStockBackup, normalizeRestoreImage, calcStagingLayout, buildOtaSegment, hexOf,
   });
 })();
 </script>
@@ -1057,10 +1073,13 @@ pre.log {
     if (stockOnly) {
       const h = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: 0, len: 64 }, 5000);
       if (!h.rc && h.data && h.data.length >= 0x28) {
-        const hdr = F.parseTelinkHeader(h.data);
+        const probe = new Uint8Array(h.data);
+        const cleared = F.isClearedTlnk(probe);
+        if (cleared) probe[0x20] = 0x4b;
+        const hdr = F.parseTelinkHeader(probe);
         if (hdr.hasTlnk && hdr.otaSize >= 0x1000 && hdr.otaSize <= 0x40000) {
           total = hdr.otaSize;
-          log(`Detected Stock TLNK image at 0x0 (${total} B). Dumping restorable Stock firmware...`);
+          log(`Detected Stock TLNK image at 0x0 (${total} B${cleared ? ", will auto-restore boot flag 0x20=0x4B" : ""}).`);
         } else {
           total = 0x40000;
           log("Dumping Bank 0 (256 KB) as Stock backup...");
@@ -1084,11 +1103,17 @@ pre.log {
         txtEl.textContent = `Backup ${pct}% (${off + len}/${total} B, ${((performance.now() - t0) / 1000).toFixed(1)} s)`;
       }
     }
-    const blob = new Blob([out], { type: "application/octet-stream" });
+    let finalBytes = out;
+    if (stockOnly) {
+      const rep = F.repairStockBackup(out);
+      finalBytes = rep.data;
+      if (rep.repaired) log("Restored Telink dual-bank boot flag at 0x20 (0x00 -> 0x4B) so backup is directly bootable.");
+    }
+    const blob = new Blob([finalBytes], { type: "application/octet-stream" });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    log(`Backup saved as ${filename} (${total} B).`);
+    log(`Backup saved as ${filename} (${finalBytes.length} B).`);
   }
 
   async function runFlashStageCommit(sess, data, progEl, txtEl, wrapEl) {

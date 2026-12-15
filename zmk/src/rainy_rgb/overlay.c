@@ -22,7 +22,7 @@
 #define BLE_POS_SLOT0    1    /* F1..F3 = positions 1..3 */
 #define BLE_POS_OUTPUT   4    /* F4 */
 #define BLE_POS_NUMROW  16    /* 1..0 = positions 16..25 */
-#ifdef CONFIG_RAINY_RGB_ANSI_LEDMAP
+#if defined(CONFIG_RAINY_RGB_ANSI_LEDMAP) || defined(CONFIG_RAINY_RGB_SK75_ANSI_LEDMAP)
 #define BLE_POS_ENTER   56    /* ANSI wide Enter (the ISO #~ slot) */
 #else
 #define BLE_POS_ENTER   43    /* ISO Enter */
