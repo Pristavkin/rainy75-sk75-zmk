@@ -18,6 +18,12 @@ Photos used by the README and the docs. Compressed (~1500 px, stripped of EXIF/G
 | `teardown-5-pcb-back.jpg` | [teardown](../teardown.md) | PCB back — WS2812 LEDs + CON1. |
 | `pcb-leds.jpg` | [teardown](../teardown.md) | Per-key LEDs + hot-swap sockets close-up. |
 | `daughterboard-usb.jpg` | [teardown](../teardown.md) | USB-C + battery daughterboard (USB1, PH1/PH2, CON2). |
+| `sk75-hero.jpg` | [README](../../README.md) | Womier SK75 ISO-DE running ZMK (RGB on, wireless ON/OFF switch visible under CapsLock). |
+| `webflasher.png` | [README](../../README.md) | TLSR9511 WebFlasher showing automatic GitHub Release selection. |
+| `config-page.png` | [README](../../README.md) | Web Settings Configurator showing RGB, sleep, 2.4 GHz dongle status and live battery voltage. |
+| `zmk-studio-base.png` | [README](../../README.md) | ZMK Studio Base layer for the 82-key Womier SK75 ISO-DE. |
+| `zmk-studio-output-24g.png` | [README](../../README.md) | ZMK Studio Fn layer showing `Output Selection` with `2.4GHz Output`. |
+| `zmk-studio-rgb-battery.png` | [README](../../README.md) | ZMK Studio Fn layer showing `RGB & Battery` sub-commands. |
 
 Remaining source photos (more PCB close-ups, extra disassembly steps) are kept locally in
 `Bilder/` (untracked) and can be added if a doc needs them.
