@@ -33,11 +33,13 @@ Use **Chrome or Edge** on desktop (Web Serial / WebHID / Web Bluetooth):
 - **Settings Configurator:** [https://jfiedelak.github.io/rainy75-zmk/config/](https://jfiedelak.github.io/rainy75-zmk/config/) — Live RGB effects, idle/deep-sleep timers, Win/Mac OS key, 2.4 GHz toggle & live battery voltage / BLE link status.
 - **Keymap Editor:** [https://zmk.studio](https://zmk.studio) — Live keymap editing over USB or Bluetooth (unlock with `Fn+ESC`).
 
-### WebFlasher & Web Configurator
+### WebFlasher (GitHub Release Auto-Selection)
 
-| WebFlasher (GitHub Release Auto-Selection) | Web Configurator (RGB, Sleep, 2.4 GHz & Battery) |
-|---|---|
-| ![TLSR9511 WebFlasher](docs/images/webflasher.png) | ![Settings Configurator](docs/images/config-page.png) |
+![TLSR9511 WebFlasher](docs/images/webflasher.png)
+
+### Settings Configurator (RGB, Sleep, 2.4 GHz & Battery)
+
+<img src="docs/images/config-page.png" alt="Settings Configurator" width="520">
 
 ### ZMK Studio (Womier SK75 ISO-DE)
 
