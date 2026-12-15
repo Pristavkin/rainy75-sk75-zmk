@@ -68,6 +68,21 @@ select, input[type="file"] {
 .slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .7rem; margin: .6rem 0; }
 .slot { padding: .7rem .85rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--bg); font-size: .88rem; }
 .slot code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .82rem; }
+.step {
+  border: 1px solid var(--line); border-radius: .55rem; padding: .85rem 1rem;
+  margin: .8rem 0; background: var(--bg);
+}
+.step h3 { margin: 0 0 .35rem; font-size: .98rem; display: flex; align-items: center; gap: .5rem; }
+.step-num {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.45rem; height: 1.45rem;
+  border-radius: 50%; background: var(--accent); color: var(--accent-fg); font-size: .82rem; font-weight: 700; flex: none;
+}
+ol.guide { margin: .35rem 0 .7rem 1.2rem; padding: 0; font-size: .89rem; color: var(--muted); }
+ol.guide li { margin: .25rem 0; }
+label.check { display: flex; align-items: flex-start; gap: .5rem; font-size: .9rem; cursor: pointer; margin: .45rem 0; }
+label.check input { margin-top: .22rem; }
+footer.foot { text-align: center; color: var(--muted); font-size: .84rem; margin: 1.5rem 0 2rem; }
+footer.foot a { color: var(--accent); }
 .badge { display: inline-block; padding: .08rem .4rem; border-radius: .3rem; font-size: .78rem; margin-right: .3rem; font-weight: 600; }
 .badge.active { background: var(--ok-bg); color: var(--ok-fg); }
 .badge.pending { background: var(--warn-bg); color: var(--warn-fg); }
@@ -93,6 +108,13 @@ pre.log {
 <main>
   <div id="api-warn" class="banner warn" hidden></div>
 
+  <div class="banner warn">
+    <strong>Flash at your own risk (No Warranty):</strong> Unofficial open-source ZMK firmware (Apache-2.0).
+    Hardware-verified on <strong>Womier SK75 ISO-DE + 2.4 GHz Dongle</strong>; Rainy 75 Pro targets are inherited from
+    <code>scholzri/rainy75-zmk</code> (<code>--rf24g</code> on Rainy 75 Pro untested).
+    Before flashing: use a direct USB-C connection and close <strong>ZMK Studio</strong>, <strong>Settings Configurator</strong>, or any serial monitor so the COM port is free.
+  </div>
+
   <div class="tabs" role="tablist">
     <button type="button" class="active" data-tab="update">1. ZMK Update (MCUboot DFU)</button>
     <button type="button" data-tab="install">2. First-Time Install (Stock -> ZMK)</button>
@@ -102,7 +124,12 @@ pre.log {
   <!-- TAB 1: ZMK UPDATE (MCUBOOT DFU) -->
   <section id="tab-update" class="card">
     <h2>ZMK Firmware Update (MCUboot Slot 1 Safe Flow)</h2>
-    <p class="help">Updates an existing ZMK keyboard over USB (Web Serial) or Bluetooth (Web Bluetooth). Always uploads to Slot 1 and boots as an unconfirmed test image first so a reset automatically rolls back to Slot 0 if anything fails.</p>
+    <p class="help">For keyboards <strong>already running ZMK</strong>. Works over USB (Web Serial) or Bluetooth (Web Bluetooth).</p>
+    <ol class="guide">
+      <li><strong>Connect:</strong> Over USB, Chrome lists <em>two</em> serial ports for the keyboard (Console/mcumgr and ZMK Studio). Pick one — if it is the Studio port, the flasher tells you to pick the other.</li>
+      <li><strong>Check Slot 0:</strong> Make sure Slot 0 shows <strong>active + confirmed</strong> (your safe fallback). The flasher blocks uploads if Slot 0 is unconfirmed.</li>
+      <li><strong>Upload &amp; Test Boot:</strong> Firmware is written to <strong>Slot 1</strong> and booted as a test image (~12 s MCUboot swap). Release builds auto-confirm once booted cleanly; <code>--test-image</code> builds wait for <strong>Confirm Running Image</strong> (otherwise any reset rolls back to Slot 0).</li>
+    </ol>
 
     <div class="row">
       <button id="btn-dfu-usb" type="button" class="primary">Connect USB (Console)</button>
@@ -138,55 +165,70 @@ pre.log {
   <!-- TAB 2: FIRST-TIME INSTALL (STOCK -> BRIDGE -> ZMK) -->
   <section id="tab-install" class="card" hidden>
     <h2>First-Time Install: Stock Evision Firmware -> ZMK</h2>
-    <p class="help">Two-stage USB install with zero hardware programmer: Stage 1 flashes the monolithic OTA Bridge via WebHID onto bank 1; Stage 2 backs up Stock and writes <code>combined.bin</code> (MCUboot + ZMK) to <code>0x0</code> via <code>flash_mgmt</code> RAM trampoline. Calibration &amp; MAC (<code>&gt;= 0xFE000</code>) are always protected.</p>
+    <p class="help">Replaces the factory Evision firmware over USB without opening the case or using a hardware programmer. Follow the 3 steps in order — <strong>do not skip the Stock Backup in Step 2!</strong></p>
 
-    <h3>Stage 1: Flash OTA Bridge (<code>bridge_ota.bin</code>) via WebHID</h3>
-    <div class="row">
-      <button id="btn-hid-connect" type="button" class="primary">1. Connect Stock Keyboard (WebHID)</button>
-      <span id="hid-info" class="help" style="margin:0"></span>
-    </div>
-    <div class="row">
-      <label for="file-bridge-fw">Bridge file (optional override):</label>
-      <input id="file-bridge-fw" type="file" accept=".bin">
-      <span id="bridge-fw-info" class="help" style="margin:0"></span>
-    </div>
-    <div class="row">
-      <button id="btn-hid-flash" type="button" class="primary" disabled>Flash OTA Bridge &amp; Reboot</button>
-    </div>
-    <div id="hid-prog-wrap" hidden>
-      <progress id="hid-prog" max="100" value="0"></progress>
-      <p id="hid-prog-txt" class="help"></p>
+    <div class="step">
+      <h3><span class="step-num">1</span> Flash OTA Bridge (<code>bridge_ota.bin</code>) via WebHID</h3>
+      <p class="help">The TLSR9511 uses dual-bank boot: this step installs a tiny temporary Bridge firmware onto Bank 1 (<code>0x40000</code>) using the keyboard's own stock USB-HID updater. Your stock firmware at <code>0x0</code> is <strong>not erased yet</strong>.</p>
+      <div class="row">
+        <button id="btn-hid-connect" type="button" class="primary">Connect Stock Keyboard (WebHID)</button>
+        <span id="hid-info" class="help" style="margin:0"></span>
+      </div>
+      <div class="row">
+        <label for="file-bridge-fw">Bridge file (optional local override):</label>
+        <input id="file-bridge-fw" type="file" accept=".bin">
+        <span id="bridge-fw-info" class="help" style="margin:0"></span>
+      </div>
+      <div class="row">
+        <button id="btn-hid-flash" type="button" class="primary" disabled>Flash OTA Bridge &amp; Reboot</button>
+      </div>
+      <div id="hid-prog-wrap" hidden>
+        <progress id="hid-prog" max="100" value="0"></progress>
+        <p id="hid-prog-txt" class="help"></p>
+      </div>
     </div>
 
-    <h3>Stage 2: Write ZMK Combined Image (<code>combined.bin</code>) via Bridge (Web Serial)</h3>
-    <p class="help">After Stage 1 reboots into "Rainy 75 Bridge" (USB <code>1d50:615e</code>), connect via Web Serial, optionally save a Stock backup first, then flash <code>combined.bin</code>.</p>
-    <div class="row">
-      <button id="btn-br-connect" type="button" class="primary">2. Connect Bridge (Web Serial)</button>
-      <button id="btn-br-backup" type="button" disabled>Download Stock Backup (0x0..0xFE000)</button>
-      <button id="btn-br-disc" type="button" hidden>Disconnect</button>
+    <div class="step">
+      <h3><span class="step-num">2</span> Connect Bridge &amp; Save Stock Backup (Strongly Recommended!)</h3>
+      <p class="help">After Step 1 reboots, the keyboard appears as <strong>Rainy 75 Bridge</strong> (USB <code>1d50:615e</code>). Connect via Web Serial and download a full 1016 KB backup (<code>0x00000..0xFE000</code>) of your factory firmware before overwriting flash <code>0x0</code>. Keep this file safe — it lets you restore stock anytime.</p>
+      <div class="row">
+        <button id="btn-br-connect" type="button" class="primary">Connect Bridge (Web Serial)</button>
+        <button id="btn-br-backup" type="button" class="primary" disabled>Download Stock Backup (0x0..0xFE000)</button>
+        <button id="btn-br-disc" type="button" hidden>Disconnect</button>
+      </div>
+      <div id="br-backup-ok" class="banner ok" hidden>Stock backup downloaded! You can now safely proceed to Step 3.</div>
+      <label class="check">
+        <input id="chk-backup-done" type="checkbox">
+        <span>I have saved a Stock firmware backup (downloaded above or already backed up on my PC) and understand flashing is at my own risk.</span>
+      </label>
     </div>
-    <div id="manifest-install-row" class="row" hidden>
-      <label for="sel-install-fw">Release combined build:</label>
-      <select id="sel-install-fw"></select>
-    </div>
-    <div class="row">
-      <label for="file-combined-fw">Or local <code>combined.bin</code>:</label>
-      <input id="file-combined-fw" type="file" accept=".bin">
-      <span id="combined-fw-info" class="help" style="margin:0"></span>
-    </div>
-    <div class="row">
-      <button id="btn-br-flash" type="button" class="danger" disabled>Stage, Verify &amp; Commit ZMK to 0x0</button>
-    </div>
-    <div id="br-prog-wrap" hidden>
-      <progress id="br-prog" max="100" value="0"></progress>
-      <p id="br-prog-txt" class="help"></p>
+
+    <div class="step">
+      <h3><span class="step-num">3</span> Write ZMK Combined Image (<code>combined.bin</code>) to <code>0x0</code></h3>
+      <p class="help">The Bridge stages <code>combined.bin</code> (MCUboot + ZMK) at <code>0x80000</code>, verifies every byte via readback, and then copies it to <code>0x0</code> via a RAM trampoline and reboots into ZMK. Calibration &amp; BLE MAC (<code>0xFE000..0xFFFFF</code>) are never touched. <strong>Do NOT unplug USB during Commit!</strong></p>
+      <div id="manifest-install-row" class="row" hidden>
+        <label for="sel-install-fw">Release combined build:</label>
+        <select id="sel-install-fw"></select>
+      </div>
+      <div class="row">
+        <label for="file-combined-fw">Or local <code>combined.bin</code>:</label>
+        <input id="file-combined-fw" type="file" accept=".bin">
+        <span id="combined-fw-info" class="help" style="margin:0"></span>
+      </div>
+      <div class="row">
+        <button id="btn-br-flash" type="button" class="danger" disabled>Stage, Verify &amp; Commit ZMK to 0x0</button>
+      </div>
+      <div id="br-prog-wrap" hidden>
+        <progress id="br-prog" max="100" value="0"></progress>
+        <p id="br-prog-txt" class="help"></p>
+      </div>
     </div>
   </section>
 
   <!-- TAB 3: BACKUP & STOCK RESTORE -->
   <section id="tab-restore" class="card" hidden>
     <h2>Flash Backup &amp; Stock Firmware Restore (Group 64)</h2>
-    <p class="help">Connect any ZMK or Bridge firmware over USB (Web Serial) to dump the unprotected flash (<code>0x00000..0xFE000</code>) or safely restore a saved stock firmware binary via RAM trampoline.</p>
+    <p class="help">Works with any ZMK or Bridge firmware over USB (Web Serial). Lets you dump the unprotected flash (<code>0x00000..0xFE000</code>, 1016 KB) or restore a saved Stock backup via staging + byte-for-byte verification + RAM trampoline. Factory RF calibration &amp; BLE MAC (<code>&gt;= 0xFE000</code>) are always protected.</p>
     <div class="row">
       <button id="btn-rst-connect" type="button" class="primary">Connect USB (Console)</button>
       <button id="btn-rst-backup" type="button" disabled>Download Full Backup (1016 KB)</button>
@@ -213,6 +255,12 @@ pre.log {
     </div>
     <pre id="log" class="log"></pre>
   </section>
+
+  <footer class="foot">
+    Open-source (Apache-2.0) &middot; Built on <a href="https://github.com/scholzri/rainy75-zmk">scholzri/rainy75-zmk</a> &amp; <a href="https://zmk.dev">ZMK</a> &middot;
+    <a href="https://github.com/jfiedelak/rainy75-zmk/blob/sk75-iso-de/docs/recovery.md">SWS Recovery Guide</a> &middot;
+    Not affiliated with Womier, Wobkey, Telink, or Evision.
+  </footer>
 </main>
 
 <script data-core id="flasher-core">
@@ -758,7 +806,7 @@ pre.log {
     $("btn-dfu-reset").hidden = !dfuSess;
     $("btn-hid-flash").disabled = !hidDev || (!localBridgeBin && !(manifest && manifest.bridge));
     $("btn-br-backup").disabled = !brSess;
-    $("btn-br-flash").disabled = !brSess || (!localCombinedBin && !(manifest && manifest.builds.length));
+    $("btn-br-flash").disabled = !brSess || !$("chk-backup-done").checked || (!localCombinedBin && !(manifest && manifest.builds.length));
     $("btn-br-disc").hidden = !brSess;
     $("btn-rst-backup").disabled = !rstSess;
     $("btn-rst-flash").disabled = !rstSess || !localRestoreBin;
@@ -1047,7 +1095,12 @@ pre.log {
     } catch (e) { log("Bridge connect error: " + e.message); }
   });
   $("btn-br-disc").addEventListener("click", async () => { if (brSess) await brSess.close(); brSess = null; updateButtons(); });
-  $("btn-br-backup").addEventListener("click", () => runFlashBackup(brSess, $("br-prog"), $("br-prog-txt"), $("br-prog-wrap")).catch((e) => log("Backup error: " + e.message)));
+  $("chk-backup-done").addEventListener("change", updateButtons);
+  $("btn-br-backup").addEventListener("click", () => runFlashBackup(brSess, $("br-prog"), $("br-prog-txt"), $("br-prog-wrap")).then(() => {
+    $("chk-backup-done").checked = true;
+    $("br-backup-ok").hidden = false;
+    updateButtons();
+  }).catch((e) => log("Backup error: " + e.message)));
   $("btn-br-flash").addEventListener("click", async () => {
     try {
       const data = localCombinedBin || await fetchVerified(manifest.builds.find((b) => b.id === $("sel-install-fw").value).combined);
