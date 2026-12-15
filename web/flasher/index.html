@@ -131,7 +131,7 @@ pre.log {
 
     <div class="step">
       <h3><span class="step-num">1</span> Flash OTA Bridge (<code>bridge_ota.bin</code>) via WebHID</h3>
-      <p class="help">The TLSR9511 uses dual-bank boot: this step installs a tiny temporary Bridge firmware (&lt;= 256 KB) onto Bank 1 (<code>0x40000</code>) using the keyboard's own stock USB-HID updater (VID <code>320F</code>, Usage Page <code>0xFFEF</code>, Report ID <code>0x05</code>). Your stock firmware at <code>0x0</code> is <strong>not erased yet</strong>.</p>
+      <p class="help">The TLSR9511 uses dual-bank boot: this step installs a tiny temporary Bridge firmware (&lt;= 256 KB) onto Bank 1 (<code>0x40000</code>) using the keyboard's own wired USB-HID updater (<code>320F:5055</code>, Usage Page <code>0xFFEF</code>, Report ID <code>0x05</code>; the 2.4 GHz dongle <code>320F:5088</code> is filtered out automatically). Your stock firmware at <code>0x0</code> is <strong>not erased yet</strong>.</p>
       <div class="row">
         <button id="btn-hid-connect" type="button" class="primary">Connect Stock Keyboard (WebHID)</button>
         <span id="hid-info" class="help" style="margin:0"></span>
@@ -274,7 +274,8 @@ pre.log {
   const utf8In = new TextDecoder("utf-8", { fatal: true });
 
   const USB_ZMK = { usbVendorId: 0x1d50, usbProductId: 0x615e };
-  const HID_STOCK = { vendorId: 0x320f, usagePage: 0xffef };
+  const HID_STOCK = { vendorId: 0x320f, productId: 0x5055, usagePage: 0xffef };
+  const HID_DONGLE_PID = 0x5088;
   const BLE = {
     NAMES: ["Rainy 75 Pro", "Womier SK75"],
     SERVICE: "8d53dc1d-1db7-4cd3-868b-8a527460aa84",
@@ -576,7 +577,7 @@ pre.log {
   }
 
   Object.assign(F, {
-    USB_ZMK, HID_STOCK, BLE, SMP, FLASH, MCUBOOT_MAGIC, TLNK_MAGIC,
+    USB_ZMK, HID_STOCK, HID_DONGLE_PID, BLE, SMP, FLASH, MCUBOOT_MAGIC, TLNK_MAGIC,
     crc16Xmodem, crc16Telink, cborEncode, cborDecode, smpFrame, smpParse,
     smpSerialEncode, SerialDecoder, BleDecoder,
     parseMcubootHeader, parseTelinkHeader, normalizeRestoreImage, calcStagingLayout, buildOtaSegment, hexOf,
@@ -984,6 +985,9 @@ pre.log {
     try {
       const devs = await navigator.hid.requestDevice({ filters: [F.HID_STOCK] });
       if (!devs.length) return;
+      if (devs[0].productId === F.HID_DONGLE_PID) {
+        throw new Error("Refused: this is the 2.4 GHz USB dongle (320F:5088), not the wired keyboard (320F:5055)!");
+      }
       hidDev = devs[0];
       if (!hidDev.opened) await hidDev.open();
       const resp = await hidSendAndWait(hidDev, new Uint8Array([0x01, 0x00, 0x00]), 3000);
@@ -1000,6 +1004,9 @@ pre.log {
 
   $("btn-hid-flash").addEventListener("click", async () => {
     try {
+      if (!hidDev || hidDev.productId === F.HID_DONGLE_PID) {
+        throw new Error("Refused: cannot flash keyboard Bridge onto the 2.4 GHz USB dongle (320F:5088)!");
+      }
       const data = localBridgeBin || await fetchVerified(manifest.bridge);
       const info = F.parseTelinkHeader(data);
       if (!info.ok) throw new Error(info.error);

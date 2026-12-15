@@ -66,6 +66,8 @@ const stgOk = F.calcStagingLayout(400000);
 check("Staging layout valid for 400 KB combined", stgOk.ok && stgOk.stgOffset === 0x80000 && stgOk.stgOffset + 400000 <= 0xfe000);
 const stgTooBig = F.calcStagingLayout(600000);
 check("Staging refuses image colliding with >= 0xFE000", !stgTooBig.ok);
+check("WebHID filter targets wired keyboard (320F:5055), never dongle (5088)",
+  F.HID_STOCK.vendorId === 0x320f && F.HID_STOCK.productId === 0x5055 && F.HID_DONGLE_PID === 0x5088);
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;
