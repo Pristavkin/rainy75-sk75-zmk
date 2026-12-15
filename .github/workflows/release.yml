@@ -36,7 +36,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             cmake ninja-build gperf ccache dfu-util device-tree-compiler \
-            wget xz-utils python3-venv python3-pip git
+            protobuf-compiler wget xz-utils python3-venv python3-pip git
 
       - name: Cache Zephyr SDK (riscv64 minimal)
         id: sdk-cache
@@ -61,7 +61,7 @@ jobs:
           python3 -m venv .venv
           source .venv/bin/activate
           pip install --upgrade pip
-          pip install west pyyaml pyelftools intelhex cryptography cbor2 imgtool
+          pip install west pyyaml pyelftools intelhex cryptography cbor2 imgtool protobuf grpcio-tools
           if [ ! -d .west ]; then
             west init -l zmk
           fi
