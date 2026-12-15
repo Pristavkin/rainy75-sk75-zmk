@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional release tag (e.g. v0.4.1-sk75). Leave empty to only build artifacts & update Pages."
+        description: "Optional release tag (e.g. v0.4.2). Leave empty to only build artifacts & update Pages."
         required: false
         default: ""
 
