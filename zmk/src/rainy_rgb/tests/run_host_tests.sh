@@ -19,3 +19,8 @@ echo "== test_overlay (SK75 ISO) =="
 $CC -std=c11 -Wall -Wextra -O1 -DCONFIG_RAINY_RGB_SK75_ISO_LEDMAP -o "${TMPDIR:-/tmp}/test_overlay_sk75_iso" \
     test_overlay.c $SRCS -lm
 "${TMPDIR:-/tmp}/test_overlay_sk75_iso"
+# 2.4 GHz dongle indicator & F1..F4 USB-orange mode
+echo "== test_overlay (RF24G) =="
+$CC -std=c11 -Wall -Wextra -O1 -DCONFIG_RAINY75_RF_24G -o "${TMPDIR:-/tmp}/test_overlay_rf24g" \
+    test_overlay.c $SRCS -lm
+"${TMPDIR:-/tmp}/test_overlay_rf24g"
