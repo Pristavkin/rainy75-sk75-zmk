@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>TLSR9511 ZMK Tools (Rainy 75 / Womier SK75)</title>
+<style>
+:root { color-scheme: light dark; --bg: #f5f6f8; --fg: #1a1c20; --muted: #555d6b; --card: #fff; --line: #d8dce2; --accent: #1f56d1; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14161a; --fg: #e6e8ec; --muted: #a3aab6; --card: #1d2026; --line: #343943; --accent: #7ea4ff; } }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--fg); }
+main { max-width: 44rem; margin: 3rem auto; padding: 0 1rem; }
+.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); margin-top: 1.5rem; }
+a.card { display: block; padding: 1.25rem; background: var(--card); border: 1px solid var(--line); border-radius: .7rem; text-decoration: none; color: inherit; }
+a.card:hover { border-color: var(--accent); }
+a.card h2 { margin: 0 0 .4rem; font-size: 1.15rem; color: var(--accent); }
+a.card p { margin: 0; color: var(--muted); font-size: .92rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>TLSR9511 ZMK Web Tools</h1>
+  <p>Browser tools for Wobkey Rainy 75 Pro &amp; Womier SK75 running open-source ZMK firmware (Chrome / Edge).</p>
+  <div class="grid">
+    <a class="card" href="./flasher/">
+      <h2>WebFlasher</h2>
+      <p>First-time Stock-to-ZMK install (WebHID OTA Bridge + Flash), safe MCUboot Slot 1 updates (USB &amp; BLE), Stock backup &amp; restore.</p>
+    </a>
+    <a class="card" href="./config/">
+      <h2>Keyboard Settings</h2>
+      <p>Live RGB lighting, idle/sleep timers, Mac/Win OS key, 2.4 GHz dongle status &amp; battery diagnostics over USB or Bluetooth.</p>
+    </a>
+  </div>
+</main>
+</body>
+</html>

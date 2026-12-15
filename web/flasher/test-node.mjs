@@ -1,0 +1,65 @@
+// Unit tests for web/flasher/index.html data-core protocol logic (Node 18+).
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const dir = dirname(fileURLToPath(import.meta.url));
+const html = readFileSync(join(dir, "index.html"), "utf8");
+const ctx = vm.createContext({
+  console, TextEncoder, TextDecoder, atob, btoa,
+});
+for (const [, id, code] of html.matchAll(/<script data-core id="([\w-]+)">([\s\S]*?)<\/script>/g)) {
+  vm.runInContext(code, ctx, { filename: `index.html#${id}` });
+}
+const F = ctx.FlasherCore;
+
+let pass = 0, fail = 0;
+function check(name, cond) {
+  if (cond) { pass++; console.log("ok - " + name); }
+  else { fail++; console.error("not ok - " + name); }
+}
+
+// 1. CRC16-XMODEM ("123456789" -> 0x31C3) & Telink CRC16 (0xA001, init 0xFFFF -> 0x4B37)
+const digits = new TextEncoder().encode("123456789");
+check("crc16Xmodem standard vector", F.crc16Xmodem(digits) === 0x31c3);
+check("crc16Telink MODBUS/A001 vector", F.crc16Telink(digits) === 0x4b37);
+
+// 2. CBOR + SMP frame + Serial framing roundtrip
+const body = { off: 420, len: 339862, confirm: false, data: Uint8Array.from([1, 2, 3, 4]) };
+const pkt = F.smpFrame(F.SMP.WRITE, F.SMP.GROUP_IMG, 1, 7, body);
+const lines = F.smpSerialEncode(pkt);
+const dec = new F.SerialDecoder();
+const out = [];
+for (const l of lines) out.push(...dec.push(l));
+check("SMP serial encode/decode roundtrip", out.length === 1);
+const parsed = F.smpParse(out[0]);
+check("SMP header fields preserved", parsed.group === 1 && parsed.cmd === 1 && parsed.seq === 7);
+check("SMP CBOR body preserved", parsed.body.off === 420 && parsed.body.len === 339862 && parsed.body.confirm === false && parsed.body.data.length === 4);
+
+// 3. MCUboot header parser
+const fakeMcuboot = new Uint8Array(128);
+const dv = new DataView(fakeMcuboot.buffer);
+dv.setUint32(0, F.MCUBOOT_MAGIC, true);
+dv.setUint16(8, 32, true);
+dv.setUint32(12, 64, true);
+fakeMcuboot[20] = 0; fakeMcuboot[21] = 4; dv.setUint16(22, 1, true);
+const mh = F.parseMcubootHeader(fakeMcuboot);
+check("MCUboot header valid", mh.ok && mh.version === "0.4.1" && mh.hashRangeEnd === 96);
+check("MCUboot rejects non-MCUboot bytes", !F.parseMcubootHeader(new Uint8Array(64)).ok);
+
+// 4. Telink TLNK header parser & OTA segment builder
+const fakeTlnk = new Uint8Array(64);
+fakeTlnk.set(F.TLNK_MAGIC, 0x20);
+check("TLNK magic detected", F.parseTelinkHeader(fakeTlnk).ok);
+const seg = F.buildOtaSegment(Uint8Array.from([0xaa, 0xbb]), 0);
+check("OTA segment index, padding & CRC16", seg.length === 20 && seg[0] === 0 && seg[2] === 0xaa && seg[3] === 0xbb && seg[4] === 0xff && ((seg[18] | (seg[19] << 8)) === F.crc16Telink(seg.subarray(0, 18))));
+
+// 5. Staging layout & calibration protection (>= 0xFE000 refused)
+const stgOk = F.calcStagingLayout(400000);
+check("Staging layout valid for 400 KB combined", stgOk.ok && stgOk.stgOffset === 0x80000 && stgOk.stgOffset + 400000 <= 0xfe000);
+const stgTooBig = F.calcStagingLayout(600000);
+check("Staging refuses image colliding with >= 0xFE000", !stgTooBig.ok);
+
+console.log(`${pass} passed, ${fail} failed`);
+process.exitCode = fail ? 1 : 0;

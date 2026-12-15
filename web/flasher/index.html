@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>TLSR9511 ZMK WebFlasher</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6f8; --fg: #1a1c20; --muted: #555d6b; --card: #ffffff; --line: #d8dce2;
+  --accent: #1f56d1; --accent-fg: #ffffff;
+  --ok-bg: #e3f5ea; --ok-fg: #11582f;
+  --warn-bg: #fff3d1; --warn-fg: #5f4300;
+  --err-bg: #fde7e7; --err-fg: #861b1b;
+  --code-bg: #eef1f6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14161a; --fg: #e6e8ec; --muted: #a3aab6; --card: #1d2026; --line: #343943;
+    --accent: #7ea4ff; --accent-fg: #0b1222;
+    --ok-bg: #143222; --ok-fg: #9ce8bc;
+    --warn-bg: #3a2e0e; --warn-fg: #ffd98c;
+    --err-bg: #3e1818; --err-fg: #ffb8b8;
+    --code-bg: #111318;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header.bar {
+  position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
+  gap: .5rem 1rem; padding: .75rem 1.2rem; background: var(--card); border-bottom: 1px solid var(--line);
+}
+header h1 { margin: 0 auto 0 0; font-size: 1.1rem; }
+nav.links a { color: var(--accent); text-decoration: none; font-size: .92rem; margin-left: .8rem; }
+main { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+.tabs { display: flex; gap: .4rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.tabs button {
+  padding: .5rem 1rem; border-radius: .5rem; border: 1px solid var(--line);
+  background: var(--card); color: var(--fg); cursor: pointer; font: inherit; font-weight: 500;
+}
+.tabs button.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: .65rem;
+  padding: 1rem 1.2rem; margin-bottom: 1rem;
+}
+h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+h3 { margin: .9rem 0 .4rem; font-size: .95rem; }
+p.help { color: var(--muted); font-size: .88rem; margin: .3rem 0 .7rem; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .5rem 0; }
+button {
+  font: inherit; padding: .45rem .9rem; border-radius: .45rem; cursor: pointer;
+  border: 1px solid var(--line); background: var(--card); color: var(--fg);
+}
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
+button.danger { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-fg); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+select, input[type="file"] {
+  font: inherit; padding: .35rem .5rem; border-radius: .4rem;
+  border: 1px solid var(--line); background: var(--card); color: var(--fg); max-width: 100%;
+}
+.banner { padding: .6rem .9rem; border-radius: .45rem; margin: .6rem 0; font-size: .9rem; }
+.banner.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.banner.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.banner.err { background: var(--err-bg); color: var(--err-fg); }
+.slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .7rem; margin: .6rem 0; }
+.slot { padding: .7rem .85rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--bg); font-size: .88rem; }
+.slot code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .82rem; }
+.badge { display: inline-block; padding: .08rem .4rem; border-radius: .3rem; font-size: .78rem; margin-right: .3rem; font-weight: 600; }
+.badge.active { background: var(--ok-bg); color: var(--ok-fg); }
+.badge.pending { background: var(--warn-bg); color: var(--warn-fg); }
+.badge.confirmed { background: var(--accent); color: var(--accent-fg); }
+progress { width: 100%; height: 1.1rem; accent-color: var(--accent); }
+pre.log {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: .5rem;
+  padding: .7rem; max-height: 15rem; overflow: auto; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre-wrap; margin: .4rem 0 0;
+}
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>TLSR9511 ZMK WebFlasher</h1>
+  <span id="release-info" class="help" style="margin:0"></span>
+  <nav class="links">
+    <a href="../config/">Settings Configurator</a>
+  </nav>
+</header>
+
+<main>
+  <div id="api-warn" class="banner warn" hidden></div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" class="active" data-tab="update">1. ZMK Update (MCUboot DFU)</button>
+    <button type="button" data-tab="install">2. First-Time Install (Stock -> ZMK)</button>
+    <button type="button" data-tab="restore">3. Backup &amp; Stock Restore</button>
+  </div>
+
+  <!-- TAB 1: ZMK UPDATE (MCUBOOT DFU) -->
+  <section id="tab-update" class="card">
+    <h2>ZMK Firmware Update (MCUboot Slot 1 Safe Flow)</h2>
+    <p class="help">Updates an existing ZMK keyboard over USB (Web Serial) or Bluetooth (Web Bluetooth). Always uploads to Slot 1 and boots as an unconfirmed test image first so a reset automatically rolls back to Slot 0 if anything fails.</p>
+
+    <div class="row">
+      <button id="btn-dfu-usb" type="button" class="primary">Connect USB (Console)</button>
+      <button id="btn-dfu-ble" type="button">Connect Bluetooth</button>
+      <button id="btn-dfu-disc" type="button" hidden>Disconnect</button>
+      <button id="btn-dfu-refresh" type="button" hidden>Refresh Slots</button>
+      <button id="btn-dfu-confirm" type="button" hidden>Confirm Running Image</button>
+      <button id="btn-dfu-reset" type="button" hidden>Reset Keyboard</button>
+    </div>
+
+    <div id="dfu-status" class="banner ok" hidden></div>
+    <div id="dfu-slots" class="slots" hidden></div>
+
+    <h3>Select Signed Firmware (<code>zmk.signed.bin</code>)</h3>
+    <div id="manifest-update-row" class="row" hidden>
+      <label for="sel-update-fw">Release build:</label>
+      <select id="sel-update-fw"></select>
+    </div>
+    <div class="row">
+      <label for="file-update-fw">Or local file:</label>
+      <input id="file-update-fw" type="file" accept=".bin">
+      <span id="update-fw-info" class="help" style="margin:0"></span>
+    </div>
+    <div class="row">
+      <button id="btn-dfu-upload" type="button" class="primary" disabled>Upload to Slot 1 &amp; Test Boot</button>
+    </div>
+    <div id="dfu-prog-wrap" hidden>
+      <progress id="dfu-prog" max="100" value="0"></progress>
+      <p id="dfu-prog-txt" class="help"></p>
+    </div>
+  </section>
+
+  <!-- TAB 2: FIRST-TIME INSTALL (STOCK -> BRIDGE -> ZMK) -->
+  <section id="tab-install" class="card" hidden>
+    <h2>First-Time Install: Stock Evision Firmware -> ZMK</h2>
+    <p class="help">Two-stage USB install with zero hardware programmer: Stage 1 flashes the monolithic OTA Bridge via WebHID onto bank 1; Stage 2 backs up Stock and writes <code>combined.bin</code> (MCUboot + ZMK) to <code>0x0</code> via <code>flash_mgmt</code> RAM trampoline. Calibration &amp; MAC (<code>&gt;= 0xFE000</code>) are always protected.</p>
+
+    <h3>Stage 1: Flash OTA Bridge (<code>bridge_ota.bin</code>) via WebHID</h3>
+    <div class="row">
+      <button id="btn-hid-connect" type="button" class="primary">1. Connect Stock Keyboard (WebHID)</button>
+      <span id="hid-info" class="help" style="margin:0"></span>
+    </div>
+    <div class="row">
+      <label for="file-bridge-fw">Bridge file (optional override):</label>
+      <input id="file-bridge-fw" type="file" accept=".bin">
+      <span id="bridge-fw-info" class="help" style="margin:0"></span>
+    </div>
+    <div class="row">
+      <button id="btn-hid-flash" type="button" class="primary" disabled>Flash OTA Bridge &amp; Reboot</button>
+    </div>
+    <div id="hid-prog-wrap" hidden>
+      <progress id="hid-prog" max="100" value="0"></progress>
+      <p id="hid-prog-txt" class="help"></p>
+    </div>
+
+    <h3>Stage 2: Write ZMK Combined Image (<code>combined.bin</code>) via Bridge (Web Serial)</h3>
+    <p class="help">After Stage 1 reboots into "Rainy 75 Bridge" (USB <code>1d50:615e</code>), connect via Web Serial, optionally save a Stock backup first, then flash <code>combined.bin</code>.</p>
+    <div class="row">
+      <button id="btn-br-connect" type="button" class="primary">2. Connect Bridge (Web Serial)</button>
+      <button id="btn-br-backup" type="button" disabled>Download Stock Backup (0x0..0xFE000)</button>
+      <button id="btn-br-disc" type="button" hidden>Disconnect</button>
+    </div>
+    <div id="manifest-install-row" class="row" hidden>
+      <label for="sel-install-fw">Release combined build:</label>
+      <select id="sel-install-fw"></select>
+    </div>
+    <div class="row">
+      <label for="file-combined-fw">Or local <code>combined.bin</code>:</label>
+      <input id="file-combined-fw" type="file" accept=".bin">
+      <span id="combined-fw-info" class="help" style="margin:0"></span>
+    </div>
+    <div class="row">
+      <button id="btn-br-flash" type="button" class="danger" disabled>Stage, Verify &amp; Commit ZMK to 0x0</button>
+    </div>
+    <div id="br-prog-wrap" hidden>
+      <progress id="br-prog" max="100" value="0"></progress>
+      <p id="br-prog-txt" class="help"></p>
+    </div>
+  </section>
+
+  <!-- TAB 3: BACKUP & STOCK RESTORE -->
+  <section id="tab-restore" class="card" hidden>
+    <h2>Flash Backup &amp; Stock Firmware Restore (Group 64)</h2>
+    <p class="help">Connect any ZMK or Bridge firmware over USB (Web Serial) to dump the unprotected flash (<code>0x00000..0xFE000</code>) or safely restore a saved stock firmware binary via RAM trampoline.</p>
+    <div class="row">
+      <button id="btn-rst-connect" type="button" class="primary">Connect USB (Console)</button>
+      <button id="btn-rst-backup" type="button" disabled>Download Full Backup (1016 KB)</button>
+      <button id="btn-rst-disc" type="button" hidden>Disconnect</button>
+    </div>
+    <div class="row">
+      <label for="file-restore-fw">Stock backup <code>.bin</code>:</label>
+      <input id="file-restore-fw" type="file" accept=".bin">
+      <span id="restore-fw-info" class="help" style="margin:0"></span>
+    </div>
+    <div class="row">
+      <button id="btn-rst-flash" type="button" class="danger" disabled>Stage, Verify &amp; Restore Stock Firmware</button>
+    </div>
+    <div id="rst-prog-wrap" hidden>
+      <progress id="rst-prog" max="100" value="0"></progress>
+      <p id="rst-prog-txt" class="help"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between; margin:0">
+      <h2 style="margin:0">Activity Log</h2>
+      <button id="btn-clear-log" type="button">Clear</button>
+    </div>
+    <pre id="log" class="log"></pre>
+  </section>
+</main>
+
+<script data-core id="flasher-core">
+"use strict";
+(() => {
+  const F = (globalThis.FlasherCore = globalThis.FlasherCore || {});
+  const utf8 = new TextEncoder();
+  const utf8In = new TextDecoder("utf-8", { fatal: true });
+
+  const USB_ZMK = { usbVendorId: 0x1d50, usbProductId: 0x615e };
+  const HID_STOCK = { vendorId: 0x320f, usagePage: 0xffef };
+  const BLE = {
+    NAMES: ["Rainy 75 Pro", "Womier SK75"],
+    SERVICE: "8d53dc1d-1db7-4cd3-868b-8a527460aa84",
+    CHAR: "da2e7828-fbce-4e01-ae9e-261174997c48",
+    CHUNK: 20,
+  };
+  const SMP = { READ: 0, WRITE: 2, HDR: 8, GROUP_OS: 0, GROUP_IMG: 1, GROUP_FLASH: 64 };
+  const FLASH = { PROTECTED_START: 0xfe000, SECTOR_SIZE: 4096, WRITE_CHUNK: 256, MIN_STAGING: 0x80000 };
+  const MCUBOOT_MAGIC = 0x96f3b83d;
+  const TLNK_MAGIC = [0x4b, 0x4e, 0x4c, 0x54]; /* "KNLT" LE -> TLNK */
+
+  function crc16Xmodem(data) {
+    let crc = 0;
+    for (let i = 0; i < data.length; i++) {
+      crc ^= data[i] << 8;
+      for (let b = 0; b < 8; b++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+    return crc;
+  }
+
+  function crc16Telink(data) {
+    let crc = 0xffff;
+    for (let i = 0; i < data.length; i++) {
+      let byte = data[i];
+      for (let b = 0; b < 8; b++) {
+        crc = ((crc ^ byte) & 1) ? ((crc >>> 1) ^ 0xa001) : (crc >>> 1);
+        byte >>>= 1;
+      }
+    }
+    return crc & 0xffff;
+  }
+
+  function cborHead(out, major, n) {
+    const m = major << 5;
+    if (n < 24) out.push(m | n);
+    else if (n < 0x100) out.push(m | 24, n);
+    else if (n < 0x10000) out.push(m | 25, n >> 8, n & 255);
+    else out.push(m | 26, n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255);
+  }
+
+  function cborEncode(v) {
+    const out = [];
+    const item = (x) => {
+      if (x === false) out.push(0xf4);
+      else if (x === true) out.push(0xf5);
+      else if (x === null) out.push(0xf6);
+      else if (typeof x === "number") {
+        if (x >= 0) cborHead(out, 0, x);
+        else cborHead(out, 1, -1 - x);
+      } else if (typeof x === "string") {
+        const b = utf8.encode(x);
+        cborHead(out, 3, b.length);
+        for (const c of b) out.push(c);
+      } else if (ArrayBuffer.isView(x)) {
+        const b = new Uint8Array(x.buffer, x.byteOffset, x.byteLength);
+        cborHead(out, 2, b.length);
+        for (const c of b) out.push(c);
+      } else if (Array.isArray(x)) {
+        cborHead(out, 4, x.length);
+        for (const e of x) item(e);
+      } else if (typeof x === "object") {
+        const ks = Object.keys(x);
+        cborHead(out, 5, ks.length);
+        for (const k of ks) { item(k); item(x[k]); }
+      } else {
+        throw new TypeError("CBOR unsupported: " + typeof x);
+      }
+    };
+    item(v);
+    return Uint8Array.from(out);
+  }
+
+  function cborDecode(d) {
+    let p = 0;
+    const need = (n) => { if (p + n > d.length) throw new Error("CBOR truncated"); };
+    const arg = (minor) => {
+      if (minor < 24) return minor;
+      const len = { 24: 1, 25: 2, 26: 4, 27: 8 }[minor];
+      if (!len) throw new Error("CBOR bad len " + minor);
+      need(len);
+      let n = 0;
+      for (let i = 0; i < len; i++) n = n * 256 + d[p++];
+      return n;
+    };
+    const item = () => {
+      need(1);
+      const ib = d[p++];
+      const major = ib >> 5, minor = ib & 31;
+      if (major === 0) return arg(minor);
+      if (major === 1) return -1 - arg(minor);
+      if (major === 2 || major === 3) {
+        const n = arg(minor);
+        need(n);
+        const s = d.slice(p, p + n);
+        p += n;
+        return major === 2 ? s : utf8In.decode(s);
+      }
+      if (major === 4 || major === 5) {
+        const indef = minor === 31;
+        const n = indef ? Infinity : arg(minor);
+        const out = major === 4 ? [] : {};
+        for (let i = 0; i < n; i++) {
+          need(1);
+          if (indef && d[p] === 0xff) { p++; break; }
+          if (major === 4) out.push(item());
+          else { const k = item(); out[k] = item(); }
+        }
+        return out;
+      }
+      if (major === 7) {
+        if (minor === 20) return false;
+        if (minor === 21) return true;
+        if (minor === 22 || minor === 23) return null;
+      }
+      throw new Error("CBOR unsupported " + major + "/" + minor);
+    };
+    return item();
+  }
+
+  function smpFrame(op, group, cmd, seq, body) {
+    const payload = cborEncode(body || {});
+    const f = new Uint8Array(SMP.HDR + payload.length);
+    f.set([op & 7, 0, payload.length >> 8, payload.length & 255, group >> 8, group & 255, seq & 255, cmd & 255]);
+    f.set(payload, SMP.HDR);
+    return f;
+  }
+
+  function smpParse(frame) {
+    if (frame.length < SMP.HDR) throw new Error("SMP frame too short");
+    const len = (frame[2] << 8) | frame[3];
+    if (frame.length < SMP.HDR + len) throw new Error("SMP frame truncated");
+    return {
+      op: frame[0] & 7, flags: frame[1], len,
+      group: (frame[4] << 8) | frame[5], seq: frame[6], cmd: frame[7],
+      body: len ? cborDecode(frame.subarray(SMP.HDR, SMP.HDR + len)) : {},
+    };
+  }
+
+  function b64Encode(u8) {
+    let s = "";
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+
+  function b64Decode(s) {
+    const bin = atob(s);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8;
+  }
+
+  function smpSerialEncode(pkt) {
+    const totalLen = pkt.length + 2;
+    const raw = new Uint8Array(2 + totalLen);
+    raw[0] = totalLen >> 8;
+    raw[1] = totalLen & 255;
+    raw.set(pkt, 2);
+    const crc = crc16Xmodem(pkt);
+    raw[2 + pkt.length] = crc >> 8;
+    raw[3 + pkt.length] = crc & 255;
+    const b64 = b64Encode(raw);
+    const lines = [];
+    for (let i = 0; i < b64.length; i += 124) {
+      const prefix = i === 0 ? "\x06\x09" : "\x04\x14";
+      lines.push(utf8.encode(prefix + b64.slice(i, i + 124) + "\n"));
+    }
+    return lines;
+  }
+
+  class SerialDecoder {
+    constructor() { this.buf = []; this.b64 = ""; this.active = false; }
+    reset() { this.buf = []; this.b64 = ""; this.active = false; }
+    push(chunk) {
+      const frames = [];
+      for (let i = 0; i < chunk.length; i++) {
+        const b = chunk[i];
+        if (b === 10) {
+          const line = new Uint8Array(this.buf);
+          this.buf = [];
+          const f = this._line(line);
+          if (f) frames.push(f);
+        } else if (b !== 13) {
+          this.buf.push(b);
+        }
+      }
+      return frames;
+    }
+    _line(line) {
+      if (line.length >= 2 && line[0] === 0x06 && line[1] === 0x09) {
+        this.b64 = String.fromCharCode(...line.subarray(2));
+        this.active = true;
+      } else if (this.active && line.length >= 2 && line[0] === 0x04 && line[1] === 0x14) {
+        this.b64 += String.fromCharCode(...line.subarray(2));
+      } else {
+        return null;
+      }
+      try {
+        const raw = b64Decode(this.b64);
+        if (raw.length < 4) return null;
+        const pktLen = (raw[0] << 8) | raw[1];
+        if (raw.length < 2 + pktLen) return null;
+        const pkt = raw.subarray(2, 2 + pktLen - 2);
+        const crcGot = (raw[2 + pktLen - 2] << 8) | raw[2 + pktLen - 1];
+        this.active = false;
+        this.b64 = "";
+        if (crcGot !== crc16Xmodem(pkt)) return null;
+        return pkt;
+      } catch (e) {
+        return null;
+      }
+    }
+  }
+
+  class BleDecoder {
+    constructor() { this.buf = new Uint8Array(0); }
+    reset() { this.buf = new Uint8Array(0); }
+    push(chunk) {
+      const j = new Uint8Array(this.buf.length + chunk.length);
+      j.set(this.buf); j.set(chunk, this.buf.length);
+      this.buf = j;
+      const out = [];
+      while (this.buf.length >= 8) {
+        const n = 8 + ((this.buf[2] << 8) | this.buf[3]);
+        if (n > 2048) { this.reset(); break; }
+        if (this.buf.length < n) break;
+        out.push(this.buf.slice(0, n));
+        this.buf = this.buf.slice(n);
+      }
+      return out;
+    }
+  }
+
+  function parseMcubootHeader(data) {
+    if (data.length < 32) return { ok: false, error: "File too small (< 32 bytes)" };
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const magic = dv.getUint32(0, true);
+    if (magic !== MCUBOOT_MAGIC) return { ok: false, error: "Not a signed MCUboot image (missing magic 0x96F3B83D)" };
+    const hdrSize = dv.getUint16(8, true);
+    const imgSize = dv.getUint32(12, true);
+    if (hdrSize + imgSize > data.length) return { ok: false, error: "Truncated MCUboot image" };
+    const ver = `${data[20]}.${data[21]}.${dv.getUint16(22, true)}`;
+    return { ok: true, hdrSize, imgSize, version: ver, hashRangeEnd: hdrSize + imgSize };
+  }
+
+  function parseTelinkHeader(data) {
+    if (data.length < 0x28) return { ok: false, error: "File too small" };
+    const hasTlnk = TLNK_MAGIC.every((b, i) => data[0x20 + i] === b);
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const otaSize = hasTlnk ? dv.getUint32(0x18, true) : data.length;
+    return { ok: hasTlnk, hasTlnk, otaSize, totalSize: data.length, error: hasTlnk ? null : "Missing TLNK magic at 0x20" };
+  }
+
+  function calcStagingLayout(fwSize) {
+    if (fwSize <= 0) return { ok: false, error: "Empty firmware" };
+    const eraseEnd = Math.ceil(fwSize / FLASH.SECTOR_SIZE) * FLASH.SECTOR_SIZE;
+    const stgOffset = Math.max(eraseEnd, FLASH.MIN_STAGING);
+    if (stgOffset + fwSize > FLASH.PROTECTED_START) {
+      return { ok: false, error: `Image too large for staging (0x${(stgOffset + fwSize).toString(16)} > 0xFE000)` };
+    }
+    return { ok: true, eraseEnd, stgOffset, stgEraseSize: eraseEnd };
+  }
+
+  function buildOtaSegment(fwData, segIdx) {
+    const seg = new Uint8Array(20);
+    seg[0] = segIdx & 0xff;
+    seg[1] = (segIdx >> 8) & 0xff;
+    for (let k = 0; k < 16; k++) {
+      const off = segIdx * 16 + k;
+      seg[2 + k] = off < fwData.length ? fwData[off] : 0xff;
+    }
+    const crc = crc16Telink(seg.subarray(0, 18));
+    seg[18] = crc & 0xff;
+    seg[19] = (crc >> 8) & 0xff;
+    return seg;
+  }
+
+  function hexOf(u8) {
+    return Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  Object.assign(F, {
+    USB_ZMK, HID_STOCK, BLE, SMP, FLASH, MCUBOOT_MAGIC, TLNK_MAGIC,
+    crc16Xmodem, crc16Telink, cborEncode, cborDecode, smpFrame, smpParse,
+    smpSerialEncode, SerialDecoder, BleDecoder,
+    parseMcubootHeader, parseTelinkHeader, calcStagingLayout, buildOtaSegment, hexOf,
+  });
+})();
+</script>
+
+<script id="flasher-ui">
+"use strict";
+(() => {
+  const F = globalThis.FlasherCore;
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function log(msg) {
+    const ts = new Date().toTimeString().slice(0, 8);
+    const el = $("log");
+    el.textContent += `[${ts}] ${msg}\n`;
+    el.scrollTop = el.scrollHeight;
+  }
+  $("btn-clear-log").addEventListener("click", () => { $("log").textContent = ""; });
+
+  /* ---- API capability check ---- */
+  const missing = [];
+  if (!("serial" in navigator)) missing.push("Web Serial");
+  if (!("hid" in navigator)) missing.push("WebHID");
+  if (!("bluetooth" in navigator)) missing.push("Web Bluetooth");
+  if (missing.length) {
+    $("api-warn").hidden = false;
+    $("api-warn").textContent = "Not supported in this browser: " + missing.join(", ") + ". Use Chrome or Edge on desktop.";
+  }
+
+  /* ---- Tabs ---- */
+  document.querySelectorAll(".tabs button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === btn));
+      ["update", "install", "restore"].forEach((t) => { $("tab-" + t).hidden = btn.dataset.tab !== t; });
+    });
+  });
+
+  /* ---- Generic SMP Client over Web Serial or Web Bluetooth ---- */
+  class SmpSession {
+    constructor(kind, sendFn, closeFn) {
+      this.kind = kind;
+      this.sendFn = sendFn;
+      this.closeFn = closeFn;
+      this.seq = 0;
+      this.waiting = null;
+      this.closed = false;
+    }
+    onFrame(frame) {
+      if (!this.waiting) return;
+      try {
+        const p = F.smpParse(frame);
+        if (p.group === this.waiting.group && p.cmd === this.waiting.cmd && p.seq === this.waiting.seq) {
+          const w = this.waiting;
+          this.waiting = null;
+          w.resolve(p.body);
+        }
+      } catch (e) {}
+    }
+    async request(op, group, cmd, body = {}, timeoutMs = 5000) {
+      if (this.closed) throw new Error("Not connected");
+      const seq = this.seq;
+      this.seq = (this.seq + 1) & 0xff;
+      const frame = F.smpFrame(op, group, cmd, seq, body);
+      let timer;
+      const reply = new Promise((resolve, reject) => {
+        this.waiting = { group, cmd, seq, resolve, reject };
+        timer = setTimeout(() => {
+          if (this.waiting && this.waiting.seq === seq) this.waiting = null;
+          reject(new Error(`SMP timeout (group ${group}, cmd ${cmd})`));
+        }, timeoutMs);
+      });
+      try {
+        await this.sendFn(frame);
+        return await reply;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    async close() {
+      this.closed = true;
+      if (this.waiting) { this.waiting.reject(new Error("Disconnected")); this.waiting = null; }
+      await this.closeFn().catch(() => {});
+    }
+  }
+
+  async function openSerialSmp(port) {
+    await port.open({ baudRate: 115200 });
+    await port.setSignals({ dataTerminalReady: true, requestToSend: false }).catch(() => {});
+    const dec = new F.SerialDecoder();
+    const writer = port.writable.getWriter();
+    const reader = port.readable.getReader();
+    let open = true;
+    const sess = new SmpSession(
+      "usb",
+      async (frame) => {
+        for (const line of F.smpSerialEncode(frame)) await writer.write(line);
+      },
+      async () => {
+        open = false;
+        try { await reader.cancel(); } catch (e) {}
+        try { reader.releaseLock(); } catch (e) {}
+        try { writer.releaseLock(); } catch (e) {}
+        try { await port.close(); } catch (e) {}
+      }
+    );
+    (async () => {
+      try {
+        while (open) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) for (const f of dec.push(value)) sess.onFrame(f);
+        }
+      } catch (e) {}
+    })();
+    return sess;
+  }
+
+  async function pickAndConnectSerial(probeGroup = F.SMP.GROUP_IMG) {
+    const port = await navigator.serial.requestPort({ filters: [F.USB_ZMK] });
+    const sess = await openSerialSmp(port);
+    try {
+      await sess.request(F.SMP.READ, probeGroup, 0, {}, 2500);
+      return sess;
+    } catch (e) {
+      await sess.close();
+      throw new Error("Port did not answer mcumgr (if you picked the ZMK Studio port, choose the other serial port).");
+    }
+  }
+
+  async function pickAndConnectBle() {
+    const dev = await navigator.bluetooth.requestDevice({
+      filters: F.BLE.NAMES.map((name) => ({ name })),
+      optionalServices: [F.BLE.SERVICE],
+    });
+    const server = await dev.gatt.connect();
+    const svc = await server.getPrimaryService(F.BLE.SERVICE);
+    const ch = await svc.getCharacteristic(F.BLE.CHAR);
+    const dec = new F.BleDecoder();
+    const sess = new SmpSession(
+      "ble",
+      async (frame) => {
+        const noResp = ch.properties.writeWithoutResponse;
+        for (let i = 0; i < frame.length; i += F.BLE.CHUNK) {
+          const slice = frame.subarray(i, i + F.BLE.CHUNK);
+          if (noResp) await ch.writeValueWithoutResponse(slice);
+          else await ch.writeValueWithResponse(slice);
+        }
+      },
+      async () => {
+        try { await ch.stopNotifications(); } catch (e) {}
+        try { dev.gatt.disconnect(); } catch (e) {}
+      }
+    );
+    ch.addEventListener("characteristicvaluechanged", (e) => {
+      const v = e.target.value;
+      for (const f of dec.push(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))) sess.onFrame(f);
+    });
+    await ch.startNotifications();
+    return { sess, name: dev.name };
+  }
+
+  /* ---- Manifest loader (same-origin ./firmware/manifest.json on GitHub Pages) ---- */
+  let manifest = null;
+  async function loadManifest() {
+    try {
+      const res = await fetch("./firmware/manifest.json", { cache: "no-cache" });
+      if (!res.ok) return;
+      manifest = await res.json();
+      $("release-info").textContent = `Release ${manifest.version} (${manifest.built_at.slice(0, 10)})`;
+      $("sel-update-fw").replaceChildren(
+        ...manifest.builds.map((b) => Object.assign(document.createElement("option"), { value: b.id, textContent: b.label }))
+      );
+      $("sel-install-fw").replaceChildren(
+        ...manifest.builds.map((b) => Object.assign(document.createElement("option"), { value: b.id, textContent: b.label }))
+      );
+      $("manifest-update-row").hidden = false;
+      $("manifest-install-row").hidden = false;
+      if (manifest.bridge) $("bridge-fw-info").textContent = `Release bridge ready (${manifest.bridge.size} B)`;
+      log(`Loaded release manifest ${manifest.version} (${manifest.builds.length} builds).`);
+      updateButtons();
+    } catch (e) {
+      log("No ./firmware/manifest.json found (local/offline mode: use local .bin files).");
+    }
+  }
+
+  async function fetchVerified(meta) {
+    log(`Downloading ${meta.file} (${meta.size} B)...`);
+    const res = await fetch("./firmware/" + meta.file, { cache: "no-cache" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} downloading ${meta.file}`);
+    const data = new Uint8Array(await res.arrayBuffer());
+    const sha = F.hexOf(new Uint8Array(await crypto.subtle.digest("SHA-256", data)));
+    if (meta.sha256 && sha !== meta.sha256) throw new Error(`SHA-256 mismatch for ${meta.file}!`);
+    log(`Verified ${meta.file} SHA-256 (${sha.slice(0, 12)}...).`);
+    return data;
+  }
+
+  async function readFileInput(input) {
+    const f = input.files && input.files[0];
+    return f ? new Uint8Array(await f.arrayBuffer()) : null;
+  }
+
+  /* ---- TAB 1: MCUboot DFU ---- */
+  let dfuSess = null;
+  let dfuImages = [];
+  let localUpdateBin = null;
+
+  function renderSlots() {
+    const wrap = $("dfu-slots");
+    wrap.hidden = !dfuImages.length;
+    wrap.replaceChildren(...dfuImages.map((img) => {
+      const d = document.createElement("div");
+      d.className = "slot";
+      const h = img.hash ? F.hexOf(img.hash).slice(0, 16) : "?";
+      const badges = [
+        img.active ? '<span class="badge active">active</span>' : "",
+        img.confirmed ? '<span class="badge confirmed">confirmed</span>' : "",
+        img.pending ? '<span class="badge pending">pending</span>' : "",
+      ].join("");
+      d.innerHTML = `<strong>Slot ${img.slot}</strong> (v${img.version || "?"})<br>${badges}<br><code>${h}...</code>`;
+      return d;
+    }));
+    const s0 = dfuImages.find((i) => i.slot === 0);
+    $("btn-dfu-confirm").hidden = !dfuSess || !s0 || !!s0.confirmed;
+  }
+
+  async function refreshSlots() {
+    if (!dfuSess) return;
+    const r = await dfuSess.request(F.SMP.READ, F.SMP.GROUP_IMG, 0, {}, 5000);
+    dfuImages = r.images || [];
+    renderSlots();
+    const s0 = dfuImages.find((i) => i.slot === 0);
+    if (s0 && !s0.confirmed) {
+      $("dfu-status").className = "banner warn";
+      $("dfu-status").textContent = "Running unconfirmed TEST image in Slot 0! Test your keyboard, then click 'Confirm Running Image' (or Reset to roll back).";
+    } else {
+      $("dfu-status").className = "banner ok";
+      $("dfu-status").textContent = `Connected via ${dfuSess.kind.toUpperCase()}. Slot 0 is active & confirmed — safe to upload to Slot 1.`;
+    }
+    $("dfu-status").hidden = false;
+  }
+
+  function updateButtons() {
+    const hasUpdateFw = !!localUpdateBin || !!(manifest && manifest.builds.length);
+    $("btn-dfu-upload").disabled = !dfuSess || !hasUpdateFw;
+    $("btn-dfu-disc").hidden = !dfuSess;
+    $("btn-dfu-refresh").hidden = !dfuSess;
+    $("btn-dfu-reset").hidden = !dfuSess;
+    $("btn-hid-flash").disabled = !hidDev || (!localBridgeBin && !(manifest && manifest.bridge));
+    $("btn-br-backup").disabled = !brSess;
+    $("btn-br-flash").disabled = !brSess || (!localCombinedBin && !(manifest && manifest.builds.length));
+    $("btn-br-disc").hidden = !brSess;
+    $("btn-rst-backup").disabled = !rstSess;
+    $("btn-rst-flash").disabled = !rstSess || !localRestoreBin;
+    $("btn-rst-disc").hidden = !rstSess;
+  }
+
+  $("file-update-fw").addEventListener("change", async () => {
+    localUpdateBin = await readFileInput($("file-update-fw"));
+    if (localUpdateBin) {
+      const info = F.parseMcubootHeader(localUpdateBin);
+      $("update-fw-info").textContent = info.ok ? `Valid MCUboot v${info.version} (${localUpdateBin.length} B)` : info.error;
+      if (!info.ok) localUpdateBin = null;
+    } else $("update-fw-info").textContent = "";
+    updateButtons();
+  });
+
+  $("btn-dfu-usb").addEventListener("click", async () => {
+    try {
+      if (dfuSess) await dfuSess.close();
+      dfuSess = await pickAndConnectSerial(F.SMP.GROUP_IMG);
+      log("Connected to ZMK console over USB.");
+      await refreshSlots();
+      updateButtons();
+    } catch (e) { log("USB connect error: " + e.message); }
+  });
+
+  $("btn-dfu-ble").addEventListener("click", async () => {
+    try {
+      if (dfuSess) await dfuSess.close();
+      const r = await pickAndConnectBle();
+      dfuSess = r.sess;
+      log(`Connected to ${r.name} over Bluetooth SMP.`);
+      await refreshSlots();
+      updateButtons();
+    } catch (e) { log("BLE connect error: " + e.message); }
+  });
+
+  $("btn-dfu-disc").addEventListener("click", async () => {
+    if (dfuSess) await dfuSess.close();
+    dfuSess = null; dfuImages = [];
+    $("dfu-status").hidden = true; $("dfu-slots").hidden = true;
+    updateButtons();
+    log("Disconnected.");
+  });
+
+  $("btn-dfu-refresh").addEventListener("click", () => refreshSlots().catch((e) => log("Refresh error: " + e.message)));
+
+  $("btn-dfu-confirm").addEventListener("click", async () => {
+    const s0 = dfuImages.find((i) => i.slot === 0);
+    if (!s0 || !s0.hash) return;
+    if (!confirm("Confirm the currently running image in Slot 0 permanently?")) return;
+    try {
+      await dfuSess.request(F.SMP.WRITE, F.SMP.GROUP_IMG, 0, { hash: s0.hash, confirm: true }, 5000);
+      log("Image confirmed permanently!");
+      await refreshSlots();
+    } catch (e) { log("Confirm error: " + e.message); }
+  });
+
+  $("btn-dfu-reset").addEventListener("click", async () => {
+    try {
+      await dfuSess.request(F.SMP.WRITE, F.SMP.GROUP_OS, 5, {}, 5000);
+      log("Reset sent. Reconnect after reboot.");
+      await dfuSess.close(); dfuSess = null; updateButtons();
+    } catch (e) { log("Reset error: " + e.message); }
+  });
+
+  $("btn-dfu-upload").addEventListener("click", async () => {
+    try {
+      await refreshSlots();
+      const s0 = dfuImages.find((i) => i.slot === 0);
+      if (!s0 || !s0.confirmed) {
+        alert("Safety block: Slot 0 is NOT confirmed! Confirm Slot 0 or reset to roll back before uploading a new image to Slot 1.");
+        return;
+      }
+      const data = localUpdateBin || await fetchVerified(manifest.builds.find((b) => b.id === $("sel-update-fw").value).signed);
+      const hdr = F.parseMcubootHeader(data);
+      if (!hdr.ok) throw new Error(hdr.error);
+      const sha = new Uint8Array(await crypto.subtle.digest("SHA-256", data.subarray(0, hdr.hashRangeEnd)));
+
+      $("dfu-prog-wrap").hidden = false;
+      const chunkSz = dfuSess.kind === "ble" ? 200 : 420;
+      const t0 = performance.now();
+      let off = 0;
+      log(`Uploading ${data.length} B (v${hdr.version}, ${F.hexOf(sha).slice(0, 12)}...) to Slot 1...`);
+      while (off < data.length) {
+        const chunk = data.subarray(off, Math.min(off + chunkSz, data.length));
+        const body = off === 0 ? { off: 0, data: chunk, len: data.length, sha } : { off, data: chunk };
+        const r = await dfuSess.request(F.SMP.WRITE, F.SMP.GROUP_IMG, 1, body, 10000);
+        if (r.rc) throw new Error("Upload refused: rc=" + r.rc);
+        off = typeof r.off === "number" ? r.off : off + chunk.length;
+        const pct = Math.round((off * 100) / data.length);
+        const dt = (performance.now() - t0) / 1000;
+        $("dfu-prog").value = pct;
+        $("dfu-prog-txt").textContent = `${pct}% (${off}/${data.length} B, ${(off / 1024 / Math.max(dt, 0.1)).toFixed(1)} KB/s)`;
+      }
+      log("Upload complete. Marking Slot 1 for TEST boot (confirm=false)...");
+      const tr = await dfuSess.request(F.SMP.WRITE, F.SMP.GROUP_IMG, 0, { hash: sha, confirm: false }, 5000);
+      if (tr.rc) throw new Error("image test failed: rc=" + tr.rc);
+      await refreshSlots();
+      log("Marked pending. Sending reset (MCUboot swap takes ~12 s)...");
+      await dfuSess.request(F.SMP.WRITE, F.SMP.GROUP_OS, 5, {}, 5000);
+      await dfuSess.close(); dfuSess = null; updateButtons();
+      log("Done! Reconnect after reboot to verify and Confirm.");
+    } catch (e) { log("DFU error: " + e.message); }
+  });
+
+  /* ---- TAB 2 STAGE 1: WebHID OTA Bridge ---- */
+  let hidDev = null;
+  let localBridgeBin = null;
+
+  $("file-bridge-fw").addEventListener("change", async () => {
+    localBridgeBin = await readFileInput($("file-bridge-fw"));
+    if (localBridgeBin) {
+      const info = F.parseTelinkHeader(localBridgeBin);
+      $("bridge-fw-info").textContent = info.ok ? `Valid TLNK OTA (${localBridgeBin.length} B)` : info.error;
+      if (!info.ok) localBridgeBin = null;
+    } else $("bridge-fw-info").textContent = "";
+    updateButtons();
+  });
+
+  function hidSendAndWait(dev, payload, timeoutMs = 3000) {
+    return new Promise((resolve, reject) => {
+      const pkt = new Uint8Array(63);
+      pkt.fill(0xff);
+      pkt.set(payload, 0);
+      let timer;
+      const onReport = (e) => {
+        if (e.reportId !== 0x05) return;
+        clearTimeout(timer);
+        dev.removeEventListener("inputreport", onReport);
+        resolve(new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength));
+      };
+      dev.addEventListener("inputreport", onReport);
+      timer = setTimeout(() => {
+        dev.removeEventListener("inputreport", onReport);
+        resolve(null);
+      }, timeoutMs);
+      dev.sendReport(0x05, pkt).catch((err) => {
+        clearTimeout(timer);
+        dev.removeEventListener("inputreport", onReport);
+        reject(err);
+      });
+    });
+  }
+
+  $("btn-hid-connect").addEventListener("click", async () => {
+    try {
+      const devs = await navigator.hid.requestDevice({ filters: [F.HID_STOCK] });
+      if (!devs.length) return;
+      hidDev = devs[0];
+      if (!hidDev.opened) await hidDev.open();
+      const resp = await hidSendAndWait(hidDev, new Uint8Array([0x01, 0x00, 0x00]), 3000);
+      let verTxt = "connected";
+      if (resp && resp.length >= 11 && resp[0] === 0x01 && resp[1] === 0x08) {
+        const dv = new DataView(resp.buffer, resp.byteOffset, resp.byteLength);
+        verTxt = `FW 0x${dv.getUint32(3, true).toString(16).toUpperCase()}`;
+      }
+      $("hid-info").textContent = `${hidDev.productName || "Stock Keyboard"} (${verTxt})`;
+      log(`WebHID connected: ${hidDev.productName} (${verTxt}).`);
+      updateButtons();
+    } catch (e) { log("WebHID error: " + e.message); }
+  });
+
+  $("btn-hid-flash").addEventListener("click", async () => {
+    try {
+      const data = localBridgeBin || await fetchVerified(manifest.bridge);
+      const info = F.parseTelinkHeader(data);
+      if (!info.ok) throw new Error(info.error);
+      if (!confirm(`Flash OTA Bridge (${data.length} B) to stock keyboard?`)) return;
+
+      $("hid-prog-wrap").hidden = false;
+      const totalSegs = Math.ceil(data.length / 16);
+      log(`Starting WebHID OTA (${data.length} B, ${totalSegs} segments)...`);
+      await hidSendAndWait(hidDev, new Uint8Array([0x02, 0x02, 0x00, 0x01, 0xff]), 3000);
+
+      let idx = 0;
+      const t0 = performance.now();
+      while (idx < totalSegs) {
+        const count = Math.min(3, totalSegs - idx);
+        const pkt = new Uint8Array(3 + count * 20);
+        pkt[0] = 0x02; pkt[1] = count * 20; pkt[2] = 0x00;
+        for (let s = 0; s < count; s++) pkt.set(F.buildOtaSegment(data, idx++), 3 + s * 20);
+        const resp = await hidSendAndWait(hidDev, pkt, 2000);
+        if (resp && resp.length >= 6 && resp[0] === 0x02 && resp[1] === 0x03 && resp[4] === 0xff && resp[5] !== 0) {
+          throw new Error(`Stock OTA error code ${resp[5]} at segment ${idx}`);
+        }
+        const pct = Math.min(100, Math.round((idx * 100) / totalSegs));
+        $("hid-prog").value = pct;
+        $("hid-prog-txt").textContent = `${pct}% (${idx}/${totalSegs} segments, ${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+      }
+      const last = totalSegs - 1;
+      const comp = (0xffff - last + 1) & 0xffff;
+      const endPkt = new Uint8Array([0x02, 0x06, 0x00, 0x02, 0xff, last & 0xff, last >> 8, comp & 0xff, comp >> 8]);
+      await hidSendAndWait(hidDev, endPkt, 8000);
+      log("OTA Bridge flashed! Keyboard is rebooting into Rainy 75 Bridge (USB 1d50:615e). Proceed to Stage 2.");
+    } catch (e) { log("WebHID OTA error: " + e.message); }
+  });
+
+  /* ---- SHARED GROUP 64 (flash_mgmt) BACKUP & STAGE/VERIFY/COMMIT ---- */
+  async function runFlashBackup(sess, progEl, txtEl, wrapEl) {
+    wrapEl.hidden = false;
+    const total = F.FLASH.PROTECTED_START;
+    const out = new Uint8Array(total);
+    const t0 = performance.now();
+    log(`Reading ${total} B (0x00000..0xFE000) via flash_mgmt...`);
+    for (let off = 0; off < total; off += F.FLASH.WRITE_CHUNK) {
+      const len = Math.min(F.FLASH.WRITE_CHUNK, total - off);
+      const r = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off, len }, 5000);
+      if (r.rc || !r.data) throw new Error(`Read failed at 0x${off.toString(16)}: rc=${r.rc}`);
+      out.set(r.data, off);
+      if ((off & 0x3fff) === 0 || off + len >= total) {
+        const pct = Math.round(((off + len) * 100) / total);
+        progEl.value = pct;
+        txtEl.textContent = `Backup ${pct}% (${off + len}/${total} B, ${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+      }
+    }
+    const blob = new Blob([out], { type: "application/octet-stream" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "tlsr9511_flash_backup.bin" });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    log("Backup saved as tlsr9511_flash_backup.bin.");
+  }
+
+  async function runFlashStageCommit(sess, data, progEl, txtEl, wrapEl) {
+    const layout = F.calcStagingLayout(data.length);
+    if (!layout.ok) throw new Error(layout.error);
+    wrapEl.hidden = false;
+    const t0 = performance.now();
+    log(`Erasing staging 0x${layout.stgOffset.toString(16)} (${layout.stgEraseSize} B)...`);
+    progEl.value = 0; txtEl.textContent = "Erasing staging sectors...";
+    const er = await sess.request(F.SMP.WRITE, F.SMP.GROUP_FLASH, 0, { off: layout.stgOffset, len: layout.stgEraseSize }, 45000);
+    if (er.rc) throw new Error("Erase failed: rc=" + er.rc);
+
+    log(`Writing ${data.length} B to staging 0x${layout.stgOffset.toString(16)}...`);
+    for (let off = 0; off < data.length; off += F.FLASH.WRITE_CHUNK) {
+      const chunk = data.subarray(off, Math.min(off + F.FLASH.WRITE_CHUNK, data.length));
+      const wr = await sess.request(F.SMP.WRITE, F.SMP.GROUP_FLASH, 1, { off: layout.stgOffset + off, data: chunk }, 5000);
+      if (wr.rc) throw new Error(`Write failed at 0x${off.toString(16)}: rc=${wr.rc}`);
+      if ((off & 0x1fff) === 0 || off + chunk.length >= data.length) {
+        const pct = Math.round(((off + chunk.length) * 50) / data.length);
+        progEl.value = pct;
+        txtEl.textContent = `Writing ${pct * 2}% (${off + chunk.length}/${data.length} B)`;
+      }
+    }
+
+    log("Verifying staged data byte-for-byte...");
+    for (let off = 0; off < data.length; off += F.FLASH.WRITE_CHUNK) {
+      const len = Math.min(F.FLASH.WRITE_CHUNK, data.length - off);
+      const rr = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: layout.stgOffset + off, len }, 5000);
+      if (rr.rc || !rr.data || rr.data.length !== len) throw new Error(`Verify read failed at 0x${off.toString(16)}`);
+      for (let i = 0; i < len; i++) {
+        if (rr.data[i] !== data[off + i]) throw new Error(`Verify mismatch at 0x${(off + i).toString(16)}! Aborting before commit.`);
+      }
+      if ((off & 0x3fff) === 0 || off + len >= data.length) {
+        const pct = 50 + Math.round(((off + len) * 50) / data.length);
+        progEl.value = pct;
+        txtEl.textContent = `Verifying ${(pct - 50) * 2}% (${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+      }
+    }
+
+    log("Verification PASSED! Committing via RAM trampoline (do NOT unplug USB)...");
+    await sess.request(F.SMP.WRITE, F.SMP.GROUP_FLASH, 3, { stg: layout.stgOffset, len: data.length }, 10000).catch(() => {});
+    log("Commit triggered — keyboard is writing 0x0 and rebooting!");
+  }
+
+  /* ---- TAB 2 STAGE 2 (Bridge) & TAB 3 (Restore) wiring ---- */
+  let brSess = null, localCombinedBin = null;
+  let rstSess = null, localRestoreBin = null;
+
+  $("file-combined-fw").addEventListener("change", async () => {
+    localCombinedBin = await readFileInput($("file-combined-fw"));
+    if (localCombinedBin) {
+      const info = F.parseTelinkHeader(localCombinedBin);
+      $("combined-fw-info").textContent = info.ok ? `Valid TLNK combined (${localCombinedBin.length} B)` : info.error;
+      if (!info.ok) localCombinedBin = null;
+    } else $("combined-fw-info").textContent = "";
+    updateButtons();
+  });
+
+  $("btn-br-connect").addEventListener("click", async () => {
+    try {
+      if (brSess) await brSess.close();
+      brSess = await pickAndConnectSerial(F.SMP.GROUP_OS);
+      log("Connected to Bridge via Web Serial.");
+      updateButtons();
+    } catch (e) { log("Bridge connect error: " + e.message); }
+  });
+  $("btn-br-disc").addEventListener("click", async () => { if (brSess) await brSess.close(); brSess = null; updateButtons(); });
+  $("btn-br-backup").addEventListener("click", () => runFlashBackup(brSess, $("br-prog"), $("br-prog-txt"), $("br-prog-wrap")).catch((e) => log("Backup error: " + e.message)));
+  $("btn-br-flash").addEventListener("click", async () => {
+    try {
+      const data = localCombinedBin || await fetchVerified(manifest.builds.find((b) => b.id === $("sel-install-fw").value).combined);
+      if (!confirm(`Write ZMK combined image (${data.length} B) to 0x0 and reboot? Do NOT unplug USB during commit!`)) return;
+      await runFlashStageCommit(brSess, data, $("br-prog"), $("br-prog-txt"), $("br-prog-wrap"));
+      await brSess.close(); brSess = null; updateButtons();
+    } catch (e) { log("Stage 2 error: " + e.message); }
+  });
+
+  $("file-restore-fw").addEventListener("change", async () => {
+    localRestoreBin = await readFileInput($("file-restore-fw"));
+    if (localRestoreBin) {
+      const layout = F.calcStagingLayout(localRestoreBin.length);
+      $("restore-fw-info").textContent = layout.ok ? `Ready (${localRestoreBin.length} B)` : layout.error;
+      if (!layout.ok) localRestoreBin = null;
+    } else $("restore-fw-info").textContent = "";
+    updateButtons();
+  });
+
+  $("btn-rst-connect").addEventListener("click", async () => {
+    try {
+      if (rstSess) await rstSess.close();
+      rstSess = await pickAndConnectSerial(F.SMP.GROUP_OS);
+      log("Connected via Web Serial for Backup / Restore.");
+      updateButtons();
+    } catch (e) { log("Connect error: " + e.message); }
+  });
+  $("btn-rst-disc").addEventListener("click", async () => { if (rstSess) await rstSess.close(); rstSess = null; updateButtons(); });
+  $("btn-rst-backup").addEventListener("click", () => runFlashBackup(rstSess, $("rst-prog"), $("rst-prog-txt"), $("rst-prog-wrap")).catch((e) => log("Backup error: " + e.message)));
+  $("btn-rst-flash").addEventListener("click", async () => {
+    try {
+      if (!confirm(`Restore ${localRestoreBin.length} B to flash 0x0 and reboot? Do NOT unplug USB!`)) return;
+      await runFlashStageCommit(rstSess, localRestoreBin, $("rst-prog"), $("rst-prog-txt"), $("rst-prog-wrap"));
+      await rstSess.close(); rstSess = null; updateButtons();
+    } catch (e) { log("Restore error: " + e.message); }
+  });
+
+  loadManifest();
+  updateButtons();
+})();
+</script>
+</body>
+</html>
