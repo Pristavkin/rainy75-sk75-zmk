@@ -261,7 +261,7 @@ pre.log {
 
   <footer class="foot">
     Open-source (Apache-2.0) &middot; Built on <a href="https://github.com/scholzri/rainy75-zmk">scholzri/rainy75-zmk</a> &amp; <a href="https://zmk.dev">ZMK</a> &middot;
-    <a href="https://github.com/jfiedelak/rainy75-zmk/blob/sk75-iso-de/docs/recovery.md">SWS Recovery Guide</a> &middot;
+    <a href="https://github.com/jfiedelak/rainy75-sk75-zmk/blob/sk75-iso-de/docs/recovery.md">SWS Recovery Guide</a> &middot;
     Not affiliated with Womier, Wobkey, Telink, or Evision.
   </footer>
 </main>
@@ -1009,7 +1009,8 @@ pre.log {
       $("hid-prog-wrap").hidden = false;
       const totalSegs = Math.ceil(data.length / 16);
       log(`Starting WebHID OTA (${data.length} B, ${totalSegs} segments)...`);
-      await hidSendAndWait(hidDev, new Uint8Array([0x02, 0x02, 0x00, 0x01, 0xff]), 3000);
+      const startResp = await hidSendAndWait(hidDev, new Uint8Array([0x02, 0x02, 0x00, 0x01, 0xff]), 3000);
+      if (!startResp) log("Warning: no Start ACK (continuing, matching ota_flasher.py).");
 
       let idx = 0;
       const t0 = performance.now();
@@ -1019,8 +1020,9 @@ pre.log {
         pkt[0] = 0x02; pkt[1] = count * 20; pkt[2] = 0x00;
         for (let s = 0; s < count; s++) pkt.set(F.buildOtaSegment(data, idx++), 3 + s * 20);
         const resp = await hidSendAndWait(hidDev, pkt, 2000);
-        if (resp && resp.length >= 6 && resp[0] === 0x02 && resp[1] === 0x03 && resp[4] === 0xff && resp[5] !== 0) {
-          throw new Error(`Stock OTA error code ${resp[5]} at segment ${idx}`);
+        if (!resp) throw new Error(`WebHID OTA timeout waiting for ACK at segment ${idx}/${totalSegs}`);
+        if (resp.length >= 6 && resp[0] === 0x02 && resp[1] === 0x03 && resp[4] === 0xff && resp[5] !== 0) {
+          throw new Error(`Stock OTA error code 0x${resp[5].toString(16)} at segment ${idx}`);
         }
         const pct = Math.min(100, Math.round((idx * 100) / totalSegs));
         $("hid-prog").value = pct;
@@ -1029,8 +1031,14 @@ pre.log {
       const last = totalSegs - 1;
       const comp = (0xffff - last + 1) & 0xffff;
       const endPkt = new Uint8Array([0x02, 0x06, 0x00, 0x02, 0xff, last & 0xff, last >> 8, comp & 0xff, comp >> 8]);
-      await hidSendAndWait(hidDev, endPkt, 8000);
-      log("OTA Bridge flashed! Keyboard is rebooting into Rainy 75 Bridge (USB 1d50:615e). Proceed to Stage 2.");
+      log("Sending OTA End command and waiting for validation...");
+      const endResp = await hidSendAndWait(hidDev, endPkt, 10000);
+      if (endResp && endResp.length >= 6 && endResp[0] === 0x02 && endResp[1] === 0x03 && endResp[4] === 0xff) {
+        if (endResp[5] !== 0) throw new Error(`Stock OTA End FAILED: error code 0x${endResp[5].toString(16)}`);
+        log(`OTA Bridge SUCCESS (${((performance.now() - t0) / 1000).toFixed(1)} s)! Keyboard is rebooting into Rainy 75 Bridge (USB 1d50:615e). Proceed to Step 2.`);
+      } else {
+        log("OTA End sent (keyboard rebooting into Rainy 75 Bridge, USB 1d50:615e). Proceed to Step 2.");
+      }
     } catch (e) { log("WebHID OTA error: " + e.message); }
   });
 

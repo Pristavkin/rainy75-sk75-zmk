@@ -5,8 +5,8 @@ extended from **[`scholzri/rainy75-zmk`](https://github.com/scholzri/rainy75-zmk
 - **Womier SK75 ISO-DE** 82-key / 82-LED board target (`--sk75-iso`)
 - **Clean-room 2.4 GHz Evision USB dongle** support (`--rf24g`, 1000 Hz, zero proprietary blobs, live `Fn+F4` pairing)
 - **ZMK Studio UX** enhancements (`RGB & Battery`, `Profile 1..3`, `2.4GHz Output`, 4 configurable layers)
-- **Browser WebFlasher** ([launch](https://jfiedelak.github.io/rainy75-zmk/flasher/)) & **Web Settings Configurator** ([launch](https://jfiedelak.github.io/rainy75-zmk/config/))
-- **Automated GitHub Actions Releases** with prebuilt firmware images & SHA-256 `manifest.json` ([Releases](https://github.com/jfiedelak/rainy75-zmk/releases))
+- **Browser WebFlasher** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/)) & **Web Settings Configurator** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/config/))
+- **Automated GitHub Actions Releases** with prebuilt firmware images & SHA-256 `manifest.json` ([Releases](https://github.com/jfiedelak/rainy75-sk75-zmk/releases))
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Firmware](https://img.shields.io/badge/firmware-ZMK-brightgreen)](https://zmk.dev)
@@ -29,8 +29,8 @@ extended from **[`scholzri/rainy75-zmk`](https://github.com/scholzri/rainy75-zmk
 
 Use **Chrome or Edge** on desktop (Web Serial / WebHID / Web Bluetooth):
 
-- **WebFlasher:** [https://jfiedelak.github.io/rainy75-zmk/flasher/](https://jfiedelak.github.io/rainy75-zmk/flasher/) — First-time Stock → OTA Bridge → ZMK install, safe MCUboot Slot 1 updates (USB & BLE), Stock backup & restore.
-- **Settings Configurator:** [https://jfiedelak.github.io/rainy75-zmk/config/](https://jfiedelak.github.io/rainy75-zmk/config/) — Live RGB effects, idle/deep-sleep timers, Win/Mac OS key, 2.4 GHz toggle & live battery voltage / BLE link status.
+- **WebFlasher:** [https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/) — First-time Stock → OTA Bridge → ZMK install, safe MCUboot Slot 1 updates (USB & BLE), Stock backup & restore.
+- **Settings Configurator:** [https://jfiedelak.github.io/rainy75-sk75-zmk/config/](https://jfiedelak.github.io/rainy75-sk75-zmk/config/) — Live RGB effects, idle/deep-sleep timers, Win/Mac OS key, 2.4 GHz toggle & live battery voltage / BLE link status.
 - **Keymap Editor:** [https://zmk.studio](https://zmk.studio) — Live keymap editing over USB or Bluetooth (unlock with `Fn+ESC`).
 
 ### WebFlasher (GitHub Release Auto-Selection)
@@ -89,9 +89,9 @@ Use **Chrome or Edge** on desktop (Web Serial / WebHID / Web Bluetooth):
 
 | Goal | How |
 |---|---|
-| **Flash in Browser (Recommended)** | Open the **[WebFlasher](https://jfiedelak.github.io/rainy75-zmk/flasher/)** in Chrome/Edge (select prebuilt Release or local `.bin`). |
-| **Download Prebuilt Releases** | See **[GitHub Releases](https://github.com/jfiedelak/rainy75-zmk/releases)** (`*-zmk.signed.bin`, `*-combined.bin`, `bridge_ota.bin`, `manifest.json`). |
-| **Change RGB / Sleep / 2.4 GHz Settings** | Open the **[Settings Configurator](https://jfiedelak.github.io/rainy75-zmk/config/)** (USB or Bluetooth). |
+| **Flash in Browser (Recommended)** | Open the **[WebFlasher](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/)** in Chrome/Edge (select prebuilt Release or local `.bin`). |
+| **Download Prebuilt Releases** | See **[GitHub Releases](https://github.com/jfiedelak/rainy75-sk75-zmk/releases)** (`*-zmk.signed.bin`, `*-combined.bin`, `bridge_ota.bin`, `manifest.json`). |
+| **Change RGB / Sleep / 2.4 GHz Settings** | Open the **[Settings Configurator](https://jfiedelak.github.io/rainy75-sk75-zmk/config/)** (USB or Bluetooth). |
 | **Edit Keymap Live** | Open **[ZMK Studio](https://zmk.studio)** and press **`Fn+ESC`** to unlock. |
 | **Controls & Shortcuts** | See [docs/usage.md](docs/usage.md) and [docs/sk75-iso-rf24g.md](docs/sk75-iso-rf24g.md). |
 | **Build from Source** | `./build.sh -pa --sk75-iso --rf24g` (or `--iso` / `--ansi`; requires Zephyr SDK 0.17.0 + `west`, see [INSTALL.md](INSTALL.md)). |
