@@ -1,0 +1,34 @@
+# ToDo & Release Backlog
+
+Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht für jede Kleinigkeit ein neues Release bauen müssen, sondern Änderungen sauber für das nächste Release bündeln.
+
+---
+
+## Next Release (`v0.4.3`)
+
+### Bereits auf `sk75-iso-de` umgesetzt (wartet auf nächstes Release-Tag)
+- [x] **Automatische MCUboot-Image-Version (`FW_VERSION`):** `build.sh` und `release.yml` leiten `CONFIG_MCUBOOT_IMGTOOL_SIGN_VERSION` automatisch aus dem Git-Tag ab (statt fest `0.4.0` aus `conf/app.conf`), damit WebFlasher & Live Keyboard Settings die echte installierte Version anzeigen. (`cd8da9a`)
+- [x] **Board-agnostische Web-Tools:** Config-Seite als **„Live Keyboard Settings“**, klare Connectivity-Labels `(USB + BLE + 2.4G Dongle)` und 4-Dropdown Multi-Release-Picker (Keyboard / Layout / Connectivity / Release inkl. Vorversionen) im WebFlasher. (`1c16c11`, `f7cfdc9`, `cd8da9a`)
+
+### Noch umsetzen vor `v0.4.3`
+- [ ] **OTA Bridge board-agnostisch benennen (`ZMK OTA Bridge`):**
+  - `conf/ota-bridge.conf`: `CONFIG_ZMK_KEYBOARD_NAME="ZMK OTA Bridge"` (statt `"Rainy 75 Bridge"`).
+  - `web/flasher/index.html` & `docs/protocols.md`: Texte/Logs auf `ZMK OTA Bridge` aktualisieren (Hinweis: erst kurz vor dem `v0.4.3`-Release auf GitHub Pages deployen, damit der Hinweis zu `bridge_ota.bin` passt).
+
+---
+
+## Backlog / Ideen (spätere Releases)
+
+- [ ] **Weitere TLSR9511-Boards & Layouts:** Dank orthogonaler Build-Flags (`--rainy75`/`--sk75` + `--iso`/`--ansi` + `--rf24g`) bei Bedarf neue Boards ergänzen.
+- [ ] **Hardware-Verifikation offener Targets:**
+  - Womier SK75 ANSI (`--sk75 --ansi` / `--rf24g`)
+  - Rainy 75 Pro ISO/ANSI + 2,4 GHz Dongle (`--rainy75 --iso/--ansi --rf24g`)
+- [ ] **WebFlasher / Testing UX:** Optionaler Hinweis oder Support für `--test-image`-Builds zum risikolosen Ausprobieren vor `Confirm Running Image`.
+- [ ] **Live Keyboard Settings (mcumgr Group 67):** Ggf. weitere optionale 2,4-GHz-Aktionen (z. B. Pairing-Trigger / Pair-Reset).
+- [ ] **Synchroner Gerätewechsel mit Logitech M720 Triathlon:** Weiter evaluieren (Multi-Host-Sync zwischen Maus-Kanal und Tastatur-Output).
+
+---
+
+## Upstream PRs (`scholzri/rainy75-zmk`)
+
+- [ ] PR-Branches (`fix/safety-hardening`, `feat/zmk-studio-ux`, `feat/rf24g-dongle`, `feat/sk75-iso`) bei Gelegenheit mit den letzten Verbesserungen abgleichen.
