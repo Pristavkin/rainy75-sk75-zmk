@@ -771,11 +771,12 @@ pre.log {
       if (!res.ok) return;
       manifest = await res.json();
       $("release-info").textContent = `Release ${manifest.version} (${manifest.built_at.slice(0, 10)})`;
+      const fmtLabel = (b) => b.label.replace(/\s*\+\s*2\.4\s*GHz\s*Dongle\b/i, " (USB + BLE + 2.4G Dongle)");
       $("sel-update-fw").replaceChildren(
-        ...manifest.builds.map((b) => Object.assign(document.createElement("option"), { value: b.id, textContent: b.label }))
+        ...manifest.builds.map((b) => Object.assign(document.createElement("option"), { value: b.id, textContent: fmtLabel(b) }))
       );
       $("sel-install-fw").replaceChildren(
-        ...manifest.builds.map((b) => Object.assign(document.createElement("option"), { value: b.id, textContent: b.label }))
+        ...manifest.builds.map((b) => Object.assign(document.createElement("option"), { value: b.id, textContent: fmtLabel(b) }))
       );
       $("manifest-update-row").hidden = false;
       $("manifest-install-row").hidden = false;

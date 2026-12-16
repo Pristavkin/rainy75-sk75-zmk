@@ -124,13 +124,13 @@ jobs:
               }
 
           variants = [
-              ("sk75-iso-rf24g",     "Womier SK75",  "ISO-DE (82-key)", True,  "Womier SK75 ISO-DE + 2.4 GHz Dongle"),
+              ("sk75-iso-rf24g",     "Womier SK75",  "ISO-DE (82-key)", True,  "Womier SK75 ISO-DE (USB + BLE + 2.4G Dongle)"),
               ("sk75-iso",           "Womier SK75",  "ISO-DE (82-key)", False, "Womier SK75 ISO-DE (USB + BLE)"),
-              ("sk75-ansi-rf24g",    "Womier SK75",  "ANSI (81-key)",   True,  "Womier SK75 ANSI + 2.4 GHz Dongle"),
+              ("sk75-ansi-rf24g",    "Womier SK75",  "ANSI (81-key)",   True,  "Womier SK75 ANSI (USB + BLE + 2.4G Dongle)"),
               ("sk75-ansi",          "Womier SK75",  "ANSI (81-key)",   False, "Womier SK75 ANSI (USB + BLE)"),
-              ("rainy75-iso-rf24g",  "Rainy 75 Pro", "ISO-DE (83-key)", True,  "Rainy 75 Pro ISO-DE + 2.4 GHz Dongle"),
+              ("rainy75-iso-rf24g",  "Rainy 75 Pro", "ISO-DE (83-key)", True,  "Rainy 75 Pro ISO-DE (USB + BLE + 2.4G Dongle)"),
               ("rainy75-iso",        "Rainy 75 Pro", "ISO-DE (83-key)", False, "Rainy 75 Pro ISO-DE (USB + BLE)"),
-              ("rainy75-ansi-rf24g", "Rainy 75 Pro", "ANSI (81-key)",   True,  "Rainy 75 Pro ANSI + 2.4 GHz Dongle"),
+              ("rainy75-ansi-rf24g", "Rainy 75 Pro", "ANSI (81-key)",   True,  "Rainy 75 Pro ANSI (USB + BLE + 2.4G Dongle)"),
               ("rainy75-ansi",       "Rainy 75 Pro", "ANSI (81-key)",   False, "Rainy 75 Pro ANSI (USB + BLE)"),
           ]
 
