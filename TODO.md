@@ -18,6 +18,10 @@ Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht fü
   - **ZMK Settings Backup & Restore (32 KB NVS, `0xF0000..0xF7FFF`):** Sichert & stellt ZMK-Studio-Keymaps, BLE-Pairings, 2,4-GHz-Pairing und Live-Keyboard-Settings in ~1–2 s direkt über `flash_mgmt` (Group 64) wieder her (mit anschließendem Reboot, ohne Bootloader/Firmware/Kalibrierung anzufassen).
   - **ZMK Combined Backup & Restore (MCUboot + aktives Slot 0, ~400 KB ≤ 504 KB):** Statt eines 1016-KB-Gesamtdumps direkt ein sofort wieder einspielbares `combined.bin` dumpen (funktioniert sowohl im WebFlasher Schritt 3 / Tab 3 als auch für SWS-Recovery).
   - **Frühzeitige Größenprüfung bei lokaler Dateiauswahl (`file-combined-fw`):** Sofort beim Auswählen einer zu großen Datei (> 504 KB, z. B. 1016-KB-Dump) klar warnen, nicht erst beim Klick auf *Flash*.
+- [ ] **2,4-GHz-RF-Treiber (`zmk/src/rf_24g/radio_b91.c`) — Verbesserungen aus `hal_telink` / `ieee802154_b91.c`:**
+  - **`rf_start_stx2rx()` aus `hal_telink/rf.c` direkt nutzen** statt 4 Roh-Register-Writes + eigener `b91_dma_addr()`-Funktion (sauberer & upstream-freundlicher).
+  - **2,4-GHz-RSSI-Diagnose (dBm):** Empfangspegel aus dem RX-DMA-Trailer (`rf_pri_esb_dma_rx_offset_rssi`) auslesen und optional per mcumgr Group 67 (`rf24g.rssi`, RO) in *Live Keyboard Settings* anzeigen.
+  - **Konfigurierbare 2,4-GHz-TX-Sendeleistung (`rf_set_power_level_index`):** Akku-sparende Leistungsstufen (`0 dBm`, `+3 dBm`, `+5.7 dBm`, `+9.1 dBm` Default) statt fest `+9.11 dBm`, optional als Runtime-Setting (`rf24g.tx_power`).
 
 ---
 
