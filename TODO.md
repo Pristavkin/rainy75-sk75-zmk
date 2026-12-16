@@ -4,9 +4,9 @@ Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht fü
 
 ---
 
-## Next Release (`v0.5.0-testing` → `v0.5.0`)
+## Released in `v0.5.0`
 
-### Bereits auf `sk75-iso-de` umgesetzt (wartet auf Tag `v0.5.0-testing`)
+### Umgesetzt auf `sk75-iso-de` (`v0.5.0`)
 - [x] **Automatische MCUboot-Image-Version (`FW_VERSION`):** `build.sh` und `release.yml` leiten `CONFIG_MCUBOOT_IMGTOOL_SIGN_VERSION` automatisch aus dem Git-Tag ab (statt fest `0.4.0` aus `conf/app.conf`), damit WebFlasher & Live Keyboard Settings die echte installierte Version anzeigen. (`cd8da9a`)
 - [x] **Board-agnostische Web-Tools:** Config-Seite als **„Live Keyboard Settings“**, klare Connectivity-Labels `(USB + BLE + 2.4G Dongle)` und 4-Dropdown Multi-Release-Picker (Keyboard / Layout / Connectivity / Release inkl. Vorversionen) im WebFlasher. (`1c16c11`, `f7cfdc9`, `cd8da9a`)
 - [x] **Automatische `-testing`-Pre-Releases (`--test-image` + manuelles Confirm im WebFlasher):** `.github/workflows/release.yml` erkennt `-testing`/`-rc`/`-beta`/`-alpha`-Tags, baut alle 8 Varianten mit `--test-image`, setzt `"test_image": true` im `manifest.json` und veröffentlicht als GitHub `--prerelease`. `web/flasher/index.html` zeigt das gelbe Confirm-Banner. (`0e8f127`)
