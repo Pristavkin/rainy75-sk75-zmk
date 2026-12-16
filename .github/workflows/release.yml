@@ -43,7 +43,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: toolchain/zephyr-sdk-0.17.0
-          key: zephyr-sdk-0.17.0-riscv64-v1
+          key: zephyr-sdk-0.17.0-riscv64-v2-${{ github.repository }}
 
       - name: Download Zephyr SDK (riscv64 minimal)
         if: steps.sdk-cache.outputs.cache-hit != 'true'
