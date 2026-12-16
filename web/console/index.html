@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ZMK Serial Monitor</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6f8; --fg: #1a1c20; --muted: #555d6b; --card: #ffffff; --line: #d8dce2;
+  --accent: #1f56d1; --accent-fg: #ffffff;
+  --warn-bg: #fff3d1; --warn-fg: #5f4300;
+  --log-bg: #111318; --log-fg: #e2e6ee;
+  --lvl-err: #ff6b6b; --lvl-wrn: #f7c948; --lvl-inf: #63e6be; --lvl-dbg: #8da2c0; --lvl-smp: #c084fc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14161a; --fg: #e6e8ec; --muted: #a3aab6; --card: #1d2026; --line: #343943;
+    --accent: #7ea4ff; --accent-fg: #0b1222;
+    --warn-bg: #3a2e0e; --warn-fg: #ffd98c;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+header.bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem;
+  padding: .65rem 1.1rem; background: var(--card); border-bottom: 1px solid var(--line);
+}
+header h1 { margin: 0 auto 0 0; font-size: 1.08rem; }
+nav.links a { color: var(--accent); text-decoration: none; font-size: .9rem; margin-left: .8rem; }
+main { flex: 1; display: flex; flex-direction: column; max-width: 72rem; width: 100%; margin: 0 auto; padding: .8rem 1rem; min-height: 0; }
+.toolbar {
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  padding: .65rem .85rem; background: var(--card); border: 1px solid var(--line); border-radius: .6rem; margin-bottom: .6rem;
+}
+button, input[type="search"] {
+  font: inherit; padding: .38rem .75rem; border-radius: .42rem;
+  border: 1px solid var(--line); background: var(--card); color: var(--fg);
+}
+button { cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+input[type="search"] { min-width: 12rem; flex: 1 1 12rem; }
+label.chip { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; cursor: pointer; user-select: none; }
+.banner { padding: .55rem .85rem; border-radius: .45rem; margin-bottom: .6rem; font-size: .88rem; }
+.banner.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.console-wrap {
+  flex: 1; min-height: 0; background: var(--log-bg); color: var(--log-fg);
+  border: 1px solid var(--line); border-radius: .6rem; padding: .6rem .75rem;
+  overflow-y: auto; font: 12.5px/1.42 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre-wrap; word-break: break-word;
+}
+.line { display: block; }
+.line .ts { color: #7a8394; margin-right: .5rem; }
+.line.err { color: var(--lvl-err); }
+.line.wrn { color: var(--lvl-wrn); }
+.line.inf { color: var(--lvl-inf); }
+.line.dbg { color: var(--lvl-dbg); }
+.line.smp { color: var(--lvl-smp); opacity: .78; }
+.status-bar { display: flex; justify-content: space-between; font-size: .82rem; color: var(--muted); padding: .35rem .2rem 0; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>ZMK Serial Monitor</h1>
+  <nav class="links">
+    <a href="../">Tools</a>
+    <a href="../flasher/">WebFlasher</a>
+    <a href="../config/">Live Settings</a>
+    <a href="../bench/">Latency Bench</a>
+  </nav>
+</header>
+
+<main>
+  <div id="api-warn" class="banner warn" hidden>Web Serial is not supported in this browser. Use Chrome or Edge on desktop.</div>
+  <div id="studio-warn" class="banner warn" hidden>
+    <strong>No text logs yet:</strong> Chrome lists <em>two</em> USB serial ports for ZMK (Console/mcumgr and ZMK Studio). If you picked the Studio port, click <strong>Disconnect</strong> and choose the other COM port, or press a key on the keyboard to trigger a log line.
+  </div>
+
+  <div class="toolbar">
+    <button id="btn-connect" type="button" class="primary">Connect USB (1d50:615e)</button>
+    <button id="btn-disc" type="button" hidden>Disconnect</button>
+    <button id="btn-pause" type="button">Pause</button>
+    <button id="btn-clear" type="button">Clear</button>
+    <button id="btn-copy" type="button">Copy</button>
+    <button id="btn-dl" type="button">Download .log</button>
+    <input id="inp-filter" type="search" placeholder="Filter logs (case-insensitive)...">
+  </div>
+
+  <div class="toolbar" style="padding:.45rem .85rem">
+    <label class="chip"><input id="chk-ts" type="checkbox" checked> Timestamps</label>
+    <label class="chip"><input id="chk-scroll" type="checkbox" checked> Auto-scroll</label>
+    <label class="chip"><input id="chk-hide-smp" type="checkbox" checked> Hide SMP frames</label>
+    <span style="color:var(--line)">|</span>
+    <label class="chip"><input type="checkbox" data-lvl="err" checked> &lt;err&gt;</label>
+    <label class="chip"><input type="checkbox" data-lvl="wrn" checked> &lt;wrn&gt;</label>
+    <label class="chip"><input type="checkbox" data-lvl="inf" checked> &lt;inf&gt;</label>
+    <label class="chip"><input type="checkbox" data-lvl="dbg" checked> &lt;dbg&gt;</label>
+    <label class="chip"><input type="checkbox" data-lvl="other" checked> other</label>
+  </div>
+
+  <div id="console" class="console-wrap" role="log" aria-live="off"></div>
+  <div class="status-bar">
+    <span id="st-conn">Disconnected</span>
+    <span id="st-count">0 lines (0 SMP filtered)</span>
+  </div>
+</main>
+
+<script data-core id="console-core">
+"use strict";
+(() => {
+  const C = (globalThis.ConsoleCore = globalThis.ConsoleCore || {});
+  const USB_ZMK = { usbVendorId: 0x1d50, usbProductId: 0x615e };
+  const ANSI_RE = /\x1b\[[0-9;]*[A-Za-z]/g;
+
+  function stripAnsi(s) {
+    return String(s || "").replace(ANSI_RE, "");
+  }
+
+  function isSmpFrameLine(rawLine) {
+    if (!rawLine || rawLine.length < 2) return false;
+    const c0 = rawLine.charCodeAt(0), c1 = rawLine.charCodeAt(1);
+    return (c0 === 0x06 && c1 === 0x09) || (c0 === 0x04 && c1 === 0x14);
+  }
+
+  function classifyLine(rawLine) {
+    if (isSmpFrameLine(rawLine)) {
+      return { level: "smp", text: "[SMP frame] " + rawLine.slice(2).trim(), isSmp: true };
+    }
+    const clean = stripAnsi(rawLine).replace(/\r$/, "");
+    let level = "other";
+    if (/<err>/i.test(clean)) level = "err";
+    else if (/<wrn>/i.test(clean)) level = "wrn";
+    else if (/<inf>/i.test(clean)) level = "inf";
+    else if (/<dbg>/i.test(clean)) level = "dbg";
+    return { level, text: clean, isSmp: false };
+  }
+
+  function matchesFilter(entry, opts) {
+    if (entry.isSmp && opts.hideSmp) return false;
+    if (!entry.isSmp && opts.levels && !opts.levels[entry.level]) return false;
+    if (opts.query) {
+      return entry.text.toLowerCase().includes(opts.query.toLowerCase());
+    }
+    return true;
+  }
+
+  function formatTimestamp(d = new Date()) {
+    const pad = (n, w = 2) => String(n).padStart(w, "0");
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+  }
+
+  Object.assign(C, { USB_ZMK, stripAnsi, isSmpFrameLine, classifyLine, matchesFilter, formatTimestamp });
+})();
+</script>
+
+<script id="console-ui">
+"use strict";
+(() => {
+  const C = globalThis.ConsoleCore;
+  const $ = (id) => document.getElementById(id);
+  const MAX_LINES = 5000;
+
+  if (!("serial" in navigator)) $("api-warn").hidden = false;
+
+  let port = null, reader = null, running = false, paused = false;
+  let entries = [];
+  let smpCount = 0;
+  let studioTimer = null;
+
+  function getFilterOpts() {
+    const levels = {};
+    document.querySelectorAll("[data-lvl]").forEach((el) => { levels[el.dataset.lvl] = el.checked; });
+    return {
+      hideSmp: $("chk-hide-smp").checked,
+      showTs: $("chk-ts").checked,
+      autoScroll: $("chk-scroll").checked,
+      query: $("inp-filter").value.trim(),
+      levels,
+    };
+  }
+
+  function makeLineEl(e, showTs) {
+    const div = document.createElement("span");
+    div.className = "line " + e.level;
+    if (showTs) {
+      const ts = document.createElement("span");
+      ts.className = "ts";
+      ts.textContent = `[${e.ts}]`;
+      div.appendChild(ts);
+    }
+    div.appendChild(document.createTextNode(e.text + "\n"));
+    return div;
+  }
+
+  function updateStats() {
+    $("st-count").textContent = `${entries.length} lines (${smpCount} SMP frames)`;
+  }
+
+  function rerender() {
+    const opts = getFilterOpts();
+    const frag = document.createDocumentFragment();
+    for (const e of entries) {
+      if (C.matchesFilter(e, opts)) frag.appendChild(makeLineEl(e, opts.showTs));
+    }
+    const con = $("console");
+    con.replaceChildren(frag);
+    if (opts.autoScroll) con.scrollTop = con.scrollHeight;
+    updateStats();
+  }
+
+  function appendRawLine(rawLine) {
+    if (!rawLine.length) return;
+    const info = C.classifyLine(rawLine);
+    if (info.isSmp) smpCount++;
+    else $("studio-warn").hidden = true;
+    const entry = { ts: C.formatTimestamp(), ...info };
+    entries.push(entry);
+    if (entries.length > MAX_LINES) entries.shift();
+    if (!paused) {
+      const opts = getFilterOpts();
+      if (C.matchesFilter(entry, opts)) {
+        const con = $("console");
+        con.appendChild(makeLineEl(entry, opts.showTs));
+        if (con.childNodes.length > MAX_LINES) con.removeChild(con.firstChild);
+        if (opts.autoScroll) con.scrollTop = con.scrollHeight;
+      }
+    }
+    updateStats();
+  }
+
+  async function disconnect() {
+    running = false;
+    clearTimeout(studioTimer);
+    try { if (reader) await reader.cancel(); } catch (e) {}
+    try { if (reader) reader.releaseLock(); } catch (e) {}
+    try { if (port) await port.close(); } catch (e) {}
+    reader = null; port = null;
+    $("btn-connect").hidden = false;
+    $("btn-disc").hidden = true;
+    $("st-conn").textContent = "Disconnected";
+  }
+
+  $("btn-connect").addEventListener("click", async () => {
+    try {
+      port = await navigator.serial.requestPort({ filters: [C.USB_ZMK] });
+      await port.open({ baudRate: 115200 });
+      await port.setSignals({ dataTerminalReady: true, requestToSend: false }).catch(() => {});
+      running = true;
+      $("btn-connect").hidden = true;
+      $("btn-disc").hidden = false;
+      $("st-conn").textContent = "Connected (115200 baud, USB 1d50:615e)";
+      $("studio-warn").hidden = true;
+      const beforeCount = entries.filter((e) => !e.isSmp).length;
+      clearTimeout(studioTimer);
+      studioTimer = setTimeout(() => {
+        if (running && entries.filter((e) => !e.isSmp).length === beforeCount) {
+          $("studio-warn").hidden = false;
+        }
+      }, 3000);
+
+      reader = port.readable.getReader();
+      const dec = new TextDecoder("utf-8", { fatal: false });
+      let buf = "";
+      while (running) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        buf += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          appendRawLine(buf.slice(0, nl));
+          buf = buf.slice(nl + 1);
+        }
+      }
+    } catch (e) {
+      if (e.name !== "NotFoundError") $("st-conn").textContent = "Error: " + e.message;
+    } finally {
+      await disconnect();
+    }
+  });
+
+  $("btn-disc").addEventListener("click", disconnect);
+  $("btn-pause").addEventListener("click", () => {
+    paused = !paused;
+    $("btn-pause").textContent = paused ? "Resume" : "Pause";
+    if (!paused) rerender();
+  });
+  $("btn-clear").addEventListener("click", () => { entries = []; smpCount = 0; rerender(); });
+  $("btn-copy").addEventListener("click", () => {
+    const opts = getFilterOpts();
+    const txt = entries.filter((e) => C.matchesFilter(e, opts))
+      .map((e) => (opts.showTs ? `[${e.ts}] ` : "") + e.text).join("\n");
+    navigator.clipboard.writeText(txt).catch(() => {});
+  });
+  $("btn-dl").addEventListener("click", () => {
+    const opts = getFilterOpts();
+    const txt = entries.filter((e) => C.matchesFilter(e, opts))
+      .map((e) => (opts.showTs ? `[${e.ts}] ` : "") + e.text).join("\n") + "\n";
+    const d = new Date();
+    const stamp = d.toISOString().replace(/[-:T]/g, "").slice(0, 15);
+    const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `zmk-console-${stamp}.log` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+
+  ["chk-ts", "chk-hide-smp", "inp-filter"].forEach((id) => $(id).addEventListener("input", rerender));
+  document.querySelectorAll("[data-lvl]").forEach((el) => el.addEventListener("change", rerender));
+})();
+</script>
+</body>
+</html>
