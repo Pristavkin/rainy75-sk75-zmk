@@ -7,15 +7,6 @@
 <meta name="color-scheme" content="light dark">
 <title>Live Keyboard Settings</title>
 <link rel="icon" href="data:,">
-<!--
-  Live Keyboard Settings (TLSR9511 ZMK): one self-contained file (no libraries, fonts or
-  network; the Content Security Policy above blocks every request). It talks
-  to the keyboard over mcumgr group 67 (docs/config-protocol.md), over USB
-  (Web Serial) or Bluetooth (Web Bluetooth). Sections, in this order: SMP +
-  CBOR, USB transport, Bluetooth transport, config model, simulated keyboard
-  (?demo), labels and help, UI. The script sections marked data-core touch no
-  browser API when they load, so test-node.mjs and test.html can run them.
--->
 <style>
 :root {
   color-scheme: light dark;
@@ -1350,7 +1341,7 @@ button.mv { padding: .1rem .5rem; }
         this.info.rev = info.rev; /* only after the read: a failed one is tried again */
         this._emit({ type: "values" });
       } else if (this.polls % OS_KEYS_EVERY === 0) {
-        await this.refresh(["kb.os_keys"]);
+        await this.refresh(["kb.os_keys", "rf24g.rssi"]);
       }
     }
 
@@ -1723,10 +1714,7 @@ button.mv { padding: .1rem .5rem; }
 (() => {
   const C = globalThis.RainyCore;
 
-  /* What the page shows for each setting it knows, in display order. The
-   * firmware sends keys, types and ranges only (docs/config-protocol.md); a
-   * key that is not here, or has another type, is hidden and counted in the
-   * "need a newer page" note. show(v) formats a number for its output. */
+  /* Settings known to the page, in display order (docs/config-protocol.md). */
   const SECTIONS = [
     { id: "rgb", title: "Lighting" },
     { id: "ind", title: "Indicators" },
@@ -1817,6 +1805,11 @@ button.mv { padding: .1rem .5rem; }
       help: "Send keys over the 2.4 GHz USB dongle (Fn+F4). Turns off when switching to USB or Bluetooth." },
     { key: "rf24g.paired", type: "b", label: "Dongle paired",
       help: "Whether a 2.4 GHz dongle pairing is stored. Hold Fn+F4 for 2 s to pair a dongle." },
+    { key: "rf24g.rssi", type: "u", label: "Signal (RSSI)",
+      help: "Last dongle ACK signal level in dBm (n/a when inactive or no packets received yet).",
+      show: (v) => (v === 0 ? "n/a" : "-" + v + " dBm") },
+    { key: "rf24g.tx_power", type: "e", label: "TX power",
+      help: "2.4 GHz radio transmit power. Lower levels save battery at short range; +9.1 dBm is default." },
   ];
 
   const EFFECTS = {
@@ -1841,6 +1834,7 @@ button.mv { padding: .1rem .5rem; }
     "rgb.idle_mode": { off: "Off", dim: "Dim" },
     "ind.caps_style": { key: "Key", tint: "Tint", off: "Off" },
     "kb.os": { win: "Windows", mac: "Mac" },
+    "rf24g.tx_power": { "0dbm": "0 dBm", "3dbm": "+3 dBm", "6dbm": "+5.7 dBm", "9dbm": "+9.1 dBm" },
   };
 
   const OS_KEYS_WARNING = "No key uses the OS Key behavior, so the Computer and GUI key lock settings do " +

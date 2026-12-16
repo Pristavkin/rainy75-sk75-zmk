@@ -36,6 +36,8 @@ enum cfg_id {
 #ifdef CONFIG_RAINY75_RF_24G
     CFG_RF24G_ACTIVE,
     CFG_RF24G_PAIRED,
+    CFG_RF24G_RSSI,
+    CFG_RF24G_TX_POWER,
 #endif
     CFG_ID_COUNT
 };

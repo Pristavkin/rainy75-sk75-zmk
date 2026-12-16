@@ -54,4 +54,11 @@ void rf24g_radio_get_rx_stats(uint32_t *ok_cnt, uint32_t *crc_err_cnt);
 void rf24g_radio_get_diag(uint32_t *tx_cnt, uint32_t *rx_ok, uint32_t *rx_crc,
 			  uint32_t *rx_to, uint32_t *crc_init_reg, uint8_t *rxtcrcpkt_reg);
 
+/* Last valid RX packet RSSI in dBm (-127..-1, or 0 if none received yet) */
+int8_t rf24g_radio_get_rssi_dbm(void);
+
+/* Configure TX power level (enum rf24g_tx_power, applied immediately if active) */
+void rf24g_radio_set_tx_power(uint8_t level);
+uint8_t rf24g_radio_get_tx_power(void);
+
 #endif /* RAINY75_RF24G_RADIO_B91_H_ */

@@ -1109,7 +1109,7 @@
     await m.model.load();
     t.eq(Array.from(m.model.entries.keys()), ALL_KEYS);
     for (const e of m.model.entries.values()) t.ok(C.isKnown(e), e.key);
-    const OPTIONAL_KEYS = ["rf24g.active", "rf24g.paired"];
+    const OPTIONAL_KEYS = ["rf24g.active", "rf24g.paired", "rf24g.rssi", "rf24g.tx_power"];
     t.eq(C.SETTINGS.map((s) => s.key).sort(), ALL_KEYS.concat(OPTIONAL_KEYS).sort(), "nothing more, nothing twice");
     t.eq(C.formatDiag({ rc: 0, mv: 4020, links: 1 }), "4.02 V, 1 BLE link");
     t.eq(C.formatDiag({ rc: 0, mv: 3950, links: 2 }), "3.95 V, 2 BLE links");

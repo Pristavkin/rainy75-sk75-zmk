@@ -96,6 +96,18 @@ static uint32_t rf24g_paired_get(uint8_t arg) {
     uint32_t id = rf24g_get_pair_id();
     return (id != 0u && id != 0xFFFFFFFFu) ? 1u : 0u;
 }
+
+static uint32_t rf24g_rssi_get(uint8_t arg) {
+    ARG_UNUSED(arg);
+    int8_t dbm = rf24g_get_rssi_dbm();
+    return dbm < 0 ? (uint32_t)(-dbm) : 0u;
+}
+
+static const char *rf24g_tx_power_name(uint8_t idx) {
+    static const char *const names[] = {"0dbm", "3dbm", "6dbm", "9dbm"};
+
+    return idx < ARRAY_SIZE(names) ? names[idx] : NULL;
+}
 #endif
 
 static void push(uint8_t i);
@@ -165,6 +177,13 @@ static const struct cfg_def table[CFG_ID_COUNT] = {
                           .type = CFG_BOOL,
                           .flags = CFG_F_RO | CFG_F_PROXY,
                           .get = rf24g_paired_get},
+    [CFG_RF24G_RSSI] = {.key = "rf24g.rssi",
+                        .type = CFG_UINT,
+                        .flags = CFG_F_RO | CFG_F_PROXY,
+                        .max = 127,
+                        .get = rf24g_rssi_get},
+    [CFG_RF24G_TX_POWER] =
+        OWNED("rf24g.tx_power", CFG_ENUM, 0, 0, RF24G_TX_PWR_9DBM, rf24g_tx_power_name),
 #endif
 };
 
@@ -209,6 +228,11 @@ static void push(uint8_t i) {
         os_key_set_mode((uint8_t)cfg_u(CFG_KB_OS), cfg_u(CFG_KB_GUI_LOCK) != 0);
 #endif
         return; /* not a lighting setting: the idle timer keeps running */
+#ifdef CONFIG_RAINY75_RF_24G
+    case CFG_RF24G_TX_POWER:
+        rf24g_set_tx_power((uint8_t)cfg_u(i));
+        return;
+#endif
     default:
         return;
     }

@@ -739,6 +739,24 @@ uint8_t rf24g_get_hid_leds(void)
 	return g_state.hid_leds;
 }
 
+int8_t rf24g_get_rssi_dbm(void)
+{
+	if (!g_enabled) {
+		return 0;
+	}
+	return rf24g_radio_get_rssi_dbm();
+}
+
+void rf24g_set_tx_power(uint8_t level)
+{
+	rf24g_radio_set_tx_power(level);
+}
+
+uint8_t rf24g_get_tx_power(void)
+{
+	return rf24g_radio_get_tx_power();
+}
+
 /* Schedule immediate post-dispatch report sync on keycode events. */
 static int rf24g_event_listener(const zmk_event_t *eh)
 {

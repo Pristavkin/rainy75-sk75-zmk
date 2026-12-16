@@ -13,6 +13,7 @@
 
 #include "radio_b91.h"
 #include "proto.h"
+#include "zmk_24g.h"
 
 #include <string.h>
 #include <zephyr/kernel.h>
@@ -31,16 +32,6 @@
 #define REG_U8(addr)  (*(volatile uint8_t *)(addr))
 #define REG_U16(addr) (*(volatile uint16_t *)(addr))
 #define REG_U32(addr) (*(volatile uint32_t *)(addr))
-
-/* B91 DMA remap for DLM addresses < 0xA0000 (verified from ILM 0x0689C) */
-static inline uint32_t b91_dma_addr(const void *ptr)
-{
-	uint32_t a = (uint32_t)(uintptr_t)ptr;
-	if (a < 0x000A0000u) {
-		a += 0xC0180000u;
-	}
-	return a;
-}
 
 /* Aligned DMA TX buffer in DLM.
  * When openll is enabled, 2.4 GHz reuses openll's boot-time DMA0/DMA1 rings
@@ -91,7 +82,47 @@ static volatile uint32_t g_tx_cnt;
 static volatile uint32_t g_rx_ok_cnt;
 static volatile uint32_t g_rx_crc_err_cnt;
 static volatile uint32_t g_rx_to_cnt;
+static volatile int8_t g_last_rssi_dbm;
+static uint8_t g_tx_power_level = RF24G_TX_PWR_9DBM;
 static uint8_t g_xtal_cap = 0xFFu;
+
+static rf_power_level_index_e b91_tx_power_index(uint8_t level)
+{
+	switch (level) {
+	case RF24G_TX_PWR_0DBM:
+		return RF_POWER_INDEX_P0p01dBm;
+	case RF24G_TX_PWR_3DBM:
+		return RF_POWER_INDEX_P3p25dBm;
+	case RF24G_TX_PWR_6DBM:
+		return RF_POWER_INDEX_P5p68dBm;
+	case RF24G_TX_PWR_9DBM:
+	default:
+		return RF_POWER_INDEX_P9p11dBm;
+	}
+}
+
+int8_t rf24g_radio_get_rssi_dbm(void)
+{
+	return g_last_rssi_dbm;
+}
+
+void rf24g_radio_set_tx_power(uint8_t level)
+{
+	if (level > RF24G_TX_PWR_9DBM) {
+		level = RF24G_TX_PWR_9DBM;
+	}
+	g_tx_power_level = level;
+	if (rf24g_radio_active_flag) {
+		unsigned int key = irq_lock();
+		rf_set_power_level_index(b91_tx_power_index(g_tx_power_level));
+		irq_unlock(key);
+	}
+}
+
+uint8_t rf24g_radio_get_tx_power(void)
+{
+	return g_tx_power_level;
+}
 
 void rf24g_radio_apply_xtal_cap(uint8_t cap_val)
 {
@@ -268,9 +299,9 @@ static void b91_hw_init_private_2m(void)
 		analog_write_reg8(0x8Au, (uint8_t)((cur8a & 0xC0u) | (g_xtal_cap & 0x3Fu)));
 	}
 
-	/* TX power: +9.11 dBm VBAT PA (matches Stock ILM 0x2F7C..0x2FB0:
-	 * 0xE3C &= ~0x40, 0xE26 |= 0x80, 0xE27 |= 0x1F -> RF_POWER_INDEX_P9p11dBm) */
-	rf_set_power_level_index(RF_POWER_INDEX_P9p11dBm);
+	/* TX power: calibrated hal_telink VBAT PA level (default +9.11 dBm) */
+	rf_set_power_level_index(b91_tx_power_index(g_tx_power_level));
+	g_last_rssi_dbm = 0;
 
 	/* Ensure RX max length covers 2.4 GHz ACK/CMD frames (inside 272 B ring) */
 	rf_set_rx_maxlen(128u);
@@ -324,6 +355,7 @@ void rf24g_radio_exit(void)
 	rf_clr_irq_status(FLD_RF_IRQ_ALL);
 	b91_restore_ble_regs();
 	rf24g_radio_active_flag = false;
+	g_last_rssi_dbm = 0;
 	g_rx_cb = NULL;
 	g_timeout_cb = NULL;
 
@@ -372,12 +404,9 @@ void rf24g_radio_start_stx2rx(const uint8_t *tx_frame, size_t len, uint8_t chn_o
 	/* Set ISM channel (2400 + chn_offset MHz) */
 	rf_set_chn((signed char)chn_offset);
 
-	/* Program DMA TX source pointer and trigger STX2RX immediately */
+	/* Program DMA TX source pointer and trigger STX2RX via hal_telink */
 	g_tx_cnt++;
-	REG_U32(0x80100448) = b91_dma_addr(tx_dma_buf);
-	REG_U32(0x80140a18) = stimer_get_tick() + 16u; /* +1 us */
-	REG_U8(0x80140a16) |= 0x04u;
-	REG_U8(0x80140a00) = 0x87u; /* FLD_RF_CMD_STX2RX */
+	rf_start_stx2rx(tx_dma_buf, stimer_get_tick() + 16u); /* +1 us */
 	rf_clr_irq_status(FLD_RF_IRQ_ALL);
 }
 
@@ -405,6 +434,15 @@ _attribute_ram_code_sec_noinline_ void rf24g_radio_isr(void)
 		/* Hardware CRC check: status byte at pkt[(pkt[4] & 0x3F) + 14] bit 0 */
 		size_t total = 0u;
 		if (rf24g_rx_pkt_crc_ok(pkt, g_rx_entry_size, &total)) {
+			uint8_t rf_len = pkt[4] & 0x3Fu;
+			/* RX DMA trailer RSSI byte (rf_pri_esb_dma_rx_offset_rssi, B91 -110 dBm) */
+			int rssi = (int)(int8_t)pkt[rf_len + 13u] - 110;
+			if (rssi < -127) {
+				rssi = -127;
+			} else if (rssi > -1) {
+				rssi = -1;
+			}
+			g_last_rssi_dbm = (int8_t)rssi;
 			g_rx_ok_cnt++;
 			if (g_rx_cb) {
 				g_rx_cb(pkt, total);
