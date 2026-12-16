@@ -125,6 +125,17 @@ const testCat = F.normalizeReleaseCatalog({
 const pt = F.resolvePickerState(testCat, {});
 check("Picker exposes testImage=true for pre-release manifests and false for stable",
   pt && pt.testImage === true && pt.versions[0].testImage === true && p1.testImage === false);
+const mixedCat = F.normalizeReleaseCatalog({
+  latest: "v0.5.0-testing",
+  releases: [
+    { version: "v0.5.0-testing", path: "v0.5.0-testing/", manifest: { version: "v0.5.0-testing", test_image: true, builds: sampleCatalog.releases[0].manifest.builds } },
+    sampleCatalog.releases[0],
+    sampleCatalog.releases[1],
+  ],
+});
+check("Catalog puts latest stable first and newest -testing directly below it",
+  mixedCat.latest === "v0.4.2" &&
+  mixedCat.releases.map((r) => r.version).join(",") === "v0.4.2,v0.5.0-testing,v0.4.1-sk75");
 
 // 8. ZMK Settings (32 KB) & ZMK Combined (~400 KB) backup validators
 check("Settings backup validator accepts exact 32 KB and rejects other sizes",

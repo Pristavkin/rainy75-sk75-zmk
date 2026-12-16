@@ -11,11 +11,33 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+PRERELEASE_RE = re.compile(r"-(testing|rc|beta|alpha)([.-]|$)", re.IGNORECASE)
+
+
+def is_prerelease_entry(entry: dict) -> bool:
+    mf = entry.get("manifest") or {}
+    if mf.get("test_image") or entry.get("is_prerelease"):
+        return True
+    return bool(PRERELEASE_RE.search(str(entry.get("version") or "")))
+
+
+def order_releases(releases: list[dict]) -> tuple[str, list[dict]]:
+    """Place latest stable release first, newest pre-release(s) directly below it, then older stables."""
+    if not releases:
+        return "", []
+    stable = [r for r in releases if not is_prerelease_entry(r)]
+    prereleases = [r for r in releases if is_prerelease_entry(r)]
+    if stable:
+        ordered = [stable[0], *prereleases, *stable[1:]]
+        return stable[0]["version"], ordered
+    return prereleases[0]["version"], prereleases
 
 
 def run(cmd: list[str], check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -29,7 +51,7 @@ def list_github_releases(limit: int) -> list[dict]:
         [
             "gh", "release", "list",
             "--limit", str(max(limit * 2, 20)),
-            "--json", "tagName,isDraft,publishedAt",
+            "--json", "tagName,isDraft,isPrerelease,publishedAt",
         ],
         check=False,
     )
@@ -92,6 +114,7 @@ def main() -> int:
                 releases.append({
                     "version": ver,
                     "built_at": copied.get("built_at", ""),
+                    "is_prerelease": bool(copied.get("test_image") or PRERELEASE_RE.search(ver)),
                     "path": f"{ver}/",
                     "manifest": copied,
                 })
@@ -111,6 +134,7 @@ def main() -> int:
             releases.append({
                 "version": tag,
                 "built_at": mf.get("built_at") or item.get("publishedAt", ""),
+                "is_prerelease": bool(item.get("isPrerelease") or mf.get("test_image") or PRERELEASE_RE.search(tag)),
                 "path": f"{tag}/",
                 "manifest": mf,
             })
@@ -122,12 +146,13 @@ def main() -> int:
         print("Warning: no releases with manifest.json found.", file=sys.stderr)
         return 0
 
+    latest_ver, ordered = order_releases(releases)
     catalog = {
-        "latest": releases[0]["version"],
-        "releases": releases,
+        "latest": latest_ver,
+        "releases": ordered,
     }
     (out_dir / "releases.json").write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
-    print(f"Wrote {out_dir / 'releases.json'} with {len(releases)} release(s) (latest: {catalog['latest']}).")
+    print(f"Wrote {out_dir / 'releases.json'} with {len(ordered)} release(s) (latest stable: {catalog['latest']}).")
     return 0
 
 

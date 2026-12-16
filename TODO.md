@@ -20,6 +20,7 @@ Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht fü
 
 ## Backlog / Ideen (spätere Releases)
 
+- [ ] **Liste potenziell kompatibler TLSR9511-/Evision-Tastaturen (Discoverability / Google-Suche):** Online recherchieren, welche weiteren Tastaturen auf derselben Telink-TLSR9511-/B91- + Evision-(`320F:5055` / `320F:5088`)-Basis aufbauen, und diese als eigene Übersicht (mit klarem Status „verifiziert“ vs. „potenziell kompatibel / ungetestet“) in `README.md` / `docs/` auflisten, damit Besitzer dieser Boards das Repository über die Suche finden.
 - [ ] **Weitere TLSR9511-Boards & Layouts:** Dank orthogonaler Build-Flags (`--rainy75`/`--sk75` + `--iso`/`--ansi` + `--rf24g`) bei Bedarf neue Boards ergänzen.
 - [ ] **Hardware-Verifikation offener Targets:**
   - [x] Rainy 75 Pro ANSI + 2,4 GHz Dongle (`--rainy75 --ansi --rf24g`): Community-getestet (`Fn+F4`-Pairing + alle Tasten über Original-Dongle `320F:5088` bestätigt von `@cynagenautes` in [PR #64](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7760236121))

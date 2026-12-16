@@ -839,11 +839,21 @@ pre.log {
   }
 
   /* ---- Multi-release catalog & Board/Layout/Connectivity/Version resolver ---- */
+  const PRERELEASE_RE = /-(testing|rc|beta|alpha)([.-]|$)/i;
+
+  function isPrereleaseEntry(r) {
+    return !!(r && ((r.manifest && r.manifest.test_image) || r.is_prerelease || PRERELEASE_RE.test(String(r.version || ""))));
+  }
+
   function normalizeReleaseCatalog(raw) {
     if (!raw || typeof raw !== "object") return { latest: "", releases: [] };
     if (Array.isArray(raw.releases)) {
       const rels = raw.releases.filter((r) => r && r.manifest && Array.isArray(r.manifest.builds) && r.manifest.builds.length);
-      return { latest: raw.latest || (rels[0] ? rels[0].version : ""), releases: rels };
+      const stable = rels.filter((r) => !isPrereleaseEntry(r));
+      const pre = rels.filter((r) => isPrereleaseEntry(r));
+      const ordered = stable.length ? [stable[0], ...pre, ...stable.slice(1)] : pre;
+      const latest = stable.length ? stable[0].version : (ordered[0] ? ordered[0].version : "");
+      return { latest, releases: ordered };
     }
     if (Array.isArray(raw.builds) && raw.builds.length) {
       const ver = raw.version || "latest";
