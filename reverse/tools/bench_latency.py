@@ -45,12 +45,13 @@ def smp_frame(op: int, group: int, cmd: int, seq: int, cbor_body: bytes) -> byte
 
 
 def smp_serial_encode(frame: bytes) -> list[bytes]:
-    inner = struct.pack(">H", len(frame)) + frame + struct.pack(">H", crc16_xmodem(frame))
+    total_len = len(frame) + 2
+    inner = struct.pack(">H", total_len) + frame + struct.pack(">H", crc16_xmodem(frame))
     b64 = base64.b64encode(inner).decode("ascii")
     lines = []
-    for i in range(0, len(b64), 120):
+    for i in range(0, len(b64), 124):
         prefix = b"\x06\x09" if i == 0 else b"\x04\x14"
-        lines.append(prefix + b64[i : i + 120].encode("ascii") + b"\n")
+        lines.append(prefix + b64[i : i + 124].encode("ascii") + b"\n")
     return lines
 
 
@@ -98,11 +99,11 @@ def _read_smp_reply(ser, timeout_s: float = 2.0) -> bytes | None:
             raw = base64.b64decode(bytes(b64_buf))
             if len(raw) < 4:
                 continue
-            plen = struct.unpack_from(">H", raw, 0)[0]
-            if len(raw) < 2 + plen + 2:
+            total_len = struct.unpack_from(">H", raw, 0)[0]
+            if total_len < 2 or len(raw) < 2 + total_len:
                 continue
-            pkt = raw[2 : 2 + plen]
-            want = struct.unpack_from(">H", raw, 2 + plen)[0]
+            pkt = raw[2 : 2 + total_len - 2]
+            want = struct.unpack_from(">H", raw, 2 + total_len - 2)[0]
             active = False
             b64_buf.clear()
             if crc16_xmodem(pkt) == want:

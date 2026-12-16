@@ -232,16 +232,17 @@ pre.log {
   function b64Decode(s) { const bin = atob(s); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; }
 
   function smpSerialEncode(frame) {
-    const inner = new Uint8Array(2 + frame.length + 2);
-    inner[0] = frame.length >> 8; inner[1] = frame.length & 0xff;
+    const totalLen = frame.length + 2;
+    const inner = new Uint8Array(2 + totalLen);
+    inner[0] = totalLen >> 8; inner[1] = totalLen & 0xff;
     inner.set(frame, 2);
     const crc = crc16Xmodem(frame);
     inner[2 + frame.length] = crc >> 8; inner[3 + frame.length] = crc & 0xff;
     const b64 = b64Encode(inner);
     const lines = [];
-    for (let i = 0; i < b64.length; i += 120) {
+    for (let i = 0; i < b64.length; i += 124) {
       const pre = i === 0 ? "\x06\x09" : "\x04\x14";
-      lines.push(utf8.encode(pre + b64.slice(i, i + 120) + "\n"));
+      lines.push(utf8.encode(pre + b64.slice(i, i + 124) + "\n"));
     }
     return lines;
   }
@@ -269,10 +270,10 @@ pre.log {
       try {
         const raw = b64Decode(this.b64);
         if (raw.length < 4) return null;
-        const len = (raw[0] << 8) | raw[1];
-        if (raw.length < 2 + len + 2) return null;
-        const pkt = raw.subarray(2, 2 + len);
-        const want = (raw[2 + len] << 8) | raw[3 + len];
+        const totalLen = (raw[0] << 8) | raw[1];
+        if (totalLen < 2 || raw.length < 2 + totalLen) return null;
+        const pkt = raw.subarray(2, 2 + totalLen - 2);
+        const want = (raw[2 + totalLen - 2] << 8) | raw[2 + totalLen - 1];
         this.active = false; this.b64 = "";
         return crc16Xmodem(pkt) === want ? pkt : null;
       } catch (e) { return null; }
