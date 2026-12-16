@@ -5,7 +5,7 @@ extended from **[`scholzri/rainy75-zmk`](https://github.com/scholzri/rainy75-zmk
 - **Womier SK75** board target (`--sk75 --iso` / `--sk75 --ansi`, 82/81 keys & LEDs; `--sk75-iso` alias)
 - **Clean-room 2.4 GHz Evision USB dongle** support (`--rf24g`, 1000 Hz, zero proprietary blobs, live `Fn+F4` pairing — available for both Rainy 75 Pro and Womier SK75, ISO & ANSI)
 - **ZMK Studio UX** enhancements (`RGB & Battery`, `Profile 1..3`, `2.4GHz Output`, 4 configurable layers)
-- **Browser WebFlasher** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/)) & **Web Settings Configurator** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/config/))
+- **Browser Web Tools** ([Hub](https://jfiedelak.github.io/rainy75-sk75-zmk/)): **WebFlasher** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/)) · **Live Keyboard Settings** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/config/)) · **ZMK Serial Monitor** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/console/)) · **Latency Benchmark** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/bench/))
 - **Automated GitHub Actions Releases** with prebuilt firmware images & SHA-256 `manifest.json` ([Releases](https://github.com/jfiedelak/rainy75-sk75-zmk/releases))
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
@@ -29,15 +29,27 @@ extended from **[`scholzri/rainy75-zmk`](https://github.com/scholzri/rainy75-zmk
 
 Use **Chrome or Edge** on desktop (Web Serial / WebHID / Web Bluetooth):
 
-- **WebFlasher:** [https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/) — First-time Stock → OTA Bridge → ZMK install, safe MCUboot Slot 1 updates (USB & BLE), Stock backup & restore.
-- **Settings Configurator:** [https://jfiedelak.github.io/rainy75-sk75-zmk/config/](https://jfiedelak.github.io/rainy75-sk75-zmk/config/) — Live RGB effects, idle/deep-sleep timers, Win/Mac OS key, 2.4 GHz toggle & live battery voltage / BLE link status.
+- **WebFlasher:** [https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/) — First-time Stock → `ZMK OTA Bridge` → ZMK install, safe MCUboot Slot 1 updates (USB & BLE, with multi-release picker & `--test-image` confirm flow), NVS/Combined backups, local vendor `.exe` `TLNK` extractor & SK75 V0104 ISO-DE 82-LED delta patcher.
+- **Live Keyboard Settings:** [https://jfiedelak.github.io/rainy75-sk75-zmk/config/](https://jfiedelak.github.io/rainy75-sk75-zmk/config/) — Live RGB effects, idle/deep-sleep timers, Win/Mac OS key, 2.4 GHz mode / RSSI / TX power & live battery voltage / BLE link status.
+- **ZMK Serial Monitor:** [https://jfiedelak.github.io/rainy75-sk75-zmk/console/](https://jfiedelak.github.io/rainy75-sk75-zmk/console/) — Live Web Serial debug console (115 200 baud) with timestamps, log-level colors, search/filter, SMP-frame filtering & `.log` export.
+- **Latency Benchmark:** [https://jfiedelak.github.io/rainy75-sk75-zmk/bench/](https://jfiedelak.github.io/rainy75-sk75-zmk/bench/) — Automated USB vs. 2.4 GHz vs. BLE HID latency comparison using synthetic `F24` triggers (`Group 67 cmd 5`) & calibrated `RTT_serial / 2` (plus `reverse/tools/bench_latency.py` for Windows `WM_INPUT` sub-ms precision).
 - **Keymap Editor:** [https://zmk.studio](https://zmk.studio) — Live keymap editing over USB or Bluetooth (unlock with `Fn+ESC`).
 
-### WebFlasher (GitHub Release Auto-Selection)
+### WebFlasher (Multi-Release Picker & MCUboot Slot 1 Safe Flow)
 
 ![TLSR9511 WebFlasher](docs/images/webflasher.png)
 
-### Settings Configurator (RGB, Sleep, 2.4 GHz & Battery)
+### Latency Benchmark — USB vs. 2.4 GHz Dongle vs. BLE (Womier SK75 ISO-DE)
+
+Live-measured on Womier SK75 ISO-DE (`v0.5.0-testing`, 100 samples each): **USB** 3.25 ms median · **2.4 GHz Dongle** 4.75 ms median (`+1.50 ms` vs. USB) · **BLE** 16.60 ms median (`+13.35 ms` vs. USB).
+
+![ZMK Latency Benchmark](docs/images/latency-benchmark.png)
+
+### ZMK Serial Monitor (Web Serial Debug Console)
+
+![ZMK Serial Monitor](docs/images/serial-monitor.png)
+
+### Live Keyboard Settings (RGB, Sleep, 2.4 GHz & Battery)
 
 <img src="docs/images/config-page.png" alt="Settings Configurator" width="520">
 
@@ -134,8 +146,10 @@ zmk/                  # Zephyr module: board def, B91 drivers, rainy_rgb, rf_24g
 conf/                 # Build overlays (app, sk75, rf24g, openll, mcuboot, ota-bridge, test-image)
 patches/              # Small Zephyr / ZMK / MCUboot patches applied by build.sh
 web/                  # Self-contained GitHub Pages tools:
-  flasher/            #   TLSR9511 WebFlasher (WebHID OTA + Group 64 + MCUboot DFU)
-  config/             #   Runtime Settings Configurator (Web Serial + Web Bluetooth)
+  flasher/            #   TLSR9511 WebFlasher (WebHID OTA + Group 64 + MCUboot DFU + .exe extractor/patcher)
+  config/             #   Live Keyboard Settings (Web Serial + Web Bluetooth)
+  console/            #   ZMK Serial Monitor (Web Serial debug console)
+  bench/              #   Latency Benchmark (USB vs. 2.4 GHz vs. BLE)
 .github/workflows/    # Automated CI firmware matrix, Releases & GitHub Pages deployment
 docs/                 # Reverse-engineering writeups, hardware docs & images
 reverse/tools/        # Python CLI tools (rainy75_dfu.py, rainy75_cfg.py, ota_flasher.py, ...)
