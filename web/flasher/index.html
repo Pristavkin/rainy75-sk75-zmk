@@ -265,21 +265,66 @@ pre.log {
 
   <!-- TAB 3: ZMK BACKUP & STOCK RESTORE -->
   <section id="tab-restore" class="card" hidden>
-    <h2>3. ZMK Backup &amp; Stock Restore (Group 64)</h2>
-    <p class="help">Works with any ZMK or Bridge firmware over USB (Web Serial). Lets you download a full 1016 KB flash dump (<code>0x00000..0xFE000</code>) or restore a saved Stock backup via staging + byte-for-byte verification + RAM trampoline. Factory RF calibration &amp; BLE MAC (<code>&gt;= 0xFE000</code>) are always protected.</p>
+    <h2>3. ZMK Backup, Settings &amp; Stock Restore (Group 64)</h2>
+    <p class="help">Works with any ZMK or Bridge firmware over USB (Web Serial). Factory RF calibration &amp; BLE MAC (<code>&gt;= 0xFE000</code>) are always protected.</p>
     <div class="row">
       <button id="btn-rst-connect" type="button" class="primary">Connect USB (Console)</button>
-      <button id="btn-rst-backup" type="button" disabled>Download Full Flash Dump (1016 KB)</button>
       <button id="btn-rst-disc" type="button" hidden>Disconnect</button>
     </div>
-    <div class="row">
-      <label for="file-restore-fw">Stock backup <code>.bin</code> (restorable Stock image or 1016 KB dump):</label>
-      <input id="file-restore-fw" type="file" accept=".bin">
-      <span id="restore-fw-info" class="help" style="margin:0"></span>
+
+    <div class="step">
+      <h3>Backups from Connected Keyboard</h3>
+      <p class="help"><strong>ZMK Settings (32 KB):</strong> Saves ZMK Studio keymaps, BLE/2.4G pairings &amp; Live Settings (<code>0xF0000..0xF7FFF</code>) in ~1-2 s. <strong>ZMK Combined (~400 KB &lt;= 504 KB):</strong> Saves MCUboot + active Slot 0 as a directly re-flashable <code>combined.bin</code>.</p>
+      <div class="row">
+        <button id="btn-rst-backup-settings" type="button" class="primary" disabled>Backup ZMK Settings (32 KB)</button>
+        <button id="btn-rst-backup-combined" type="button" class="primary" disabled>Backup ZMK Combined (~400 KB)</button>
+        <button id="btn-rst-backup" type="button" disabled>Full Flash Dump (1016 KB)</button>
+      </div>
     </div>
-    <div class="row">
-      <button id="btn-rst-flash" type="button" class="danger" disabled>Stage, Verify &amp; Restore Stock Firmware</button>
+
+    <div class="step">
+      <h3>Restore ZMK Settings (32 KB NVS)</h3>
+      <p class="help">Restores a 32 768 B settings backup to <code>0xF0000..0xF7FFF</code> (verified byte-for-byte) and reboots ZMK without touching MCUboot, firmware, or factory calibration.</p>
+      <div class="row">
+        <label for="file-settings-fw">Settings backup (<code>.bin</code>, 32 KB):</label>
+        <input id="file-settings-fw" type="file" accept=".bin">
+        <span id="settings-fw-info" class="help" style="margin:0"></span>
+      </div>
+      <div class="row">
+        <button id="btn-rst-settings-flash" type="button" class="danger" disabled>Write Settings &amp; Reboot</button>
+      </div>
     </div>
+
+    <div class="step">
+      <h3>Restore Stock or ZMK Combined Firmware (to <code>0x0</code>)</h3>
+      <p class="help"><strong>Where to get a Stock <code>.bin</code>:</strong> Use your <em>Step 2 Stock Backup</em> (from First-Time Install), or pick a vendor USB-OTA <code>.exe</code> directly below (Rainy 75 Pro: Wobkey Wiki; Womier SK75: official Womier Discord). You can also restore any ZMK <code>combined.bin</code> (&lt;= 504 KB).</p>
+      <div class="row">
+        <label for="file-restore-fw">Firmware file (<code>.bin</code> or vendor OTA <code>.exe</code>):</label>
+        <input id="file-restore-fw" type="file" accept=".bin,.exe">
+        <span id="restore-fw-info" class="help" style="margin:0"></span>
+      </div>
+      <div class="row">
+        <button id="btn-rst-flash" type="button" class="danger" disabled>Stage, Verify &amp; Restore Firmware to 0x0</button>
+      </div>
+    </div>
+
+    <div class="step">
+      <h3>Local Vendor <code>.exe</code> Extractor &amp; Womier SK75 V0104 ISO-DE 82-LED Patcher</h3>
+      <p class="help">100% local in your browser (no uploads, zero proprietary binaries hosted). Extracts the embedded <code>TLNK</code> firmware (verified via Telink CRC-32) from any vendor USB-OTA <code>.exe</code>. If you load the official <strong>Womier SK75 V0104</strong> <code>.exe</code> or <code>.bin</code>, you can also apply the ~188 B ANSI -&gt; ISO-DE 82-LED matrix fix (including in-place <code>.exe</code> patching with updated PE checksum at <code>0xD8</code>).</p>
+      <div class="row">
+        <label for="file-vendor-exe">Vendor OTA <code>.exe</code> or <code>SK75_V0104_ORIGINAL.bin</code>:</label>
+        <input id="file-vendor-exe" type="file" accept=".exe,.bin">
+      </div>
+      <div id="vendor-tool-status" class="banner ok" hidden></div>
+      <div class="row">
+        <button id="btn-exe-dl-bin" type="button" hidden>Download Extracted .bin</button>
+        <button id="btn-exe-use-restore" type="button" hidden>Use for Stock Restore</button>
+        <button id="btn-sk75-dl-bin" type="button" class="primary" hidden>Download ISO-DE Patched .bin</button>
+        <button id="btn-sk75-dl-exe" type="button" class="primary" hidden>Download ISO-DE Patched .exe</button>
+        <button id="btn-sk75-use-restore" type="button" hidden>Use Patched .bin for Restore</button>
+      </div>
+    </div>
+
     <div id="rst-prog-wrap" hidden>
       <progress id="rst-prog" max="100" value="0"></progress>
       <p id="rst-prog-txt" class="help"></p>
@@ -318,8 +363,18 @@ pre.log {
     CHUNK: 20,
   };
   const SMP = { READ: 0, WRITE: 2, HDR: 8, GROUP_OS: 0, GROUP_IMG: 1, GROUP_FLASH: 64 };
-  const FLASH = { PROTECTED_START: 0xfe000, SECTOR_SIZE: 4096, WRITE_CHUNK: 256, MIN_STAGING: 0x80000 };
+  const FLASH = {
+    PROTECTED_START: 0xfe000,
+    SECTOR_SIZE: 4096,
+    WRITE_CHUNK: 256,
+    MIN_STAGING: 0x80000,
+    MAX_COMBINED: 0x7e000,
+    SLOT0_OFFSET: 0x10000,
+    SETTINGS_OFFSET: 0xf0000,
+    SETTINGS_SIZE: 0x8000,
+  };
   const MCUBOOT_MAGIC = 0x96f3b83d;
+  const MCUBOOT_TLV_MAGIC = 0x6907;
   const TLNK_MAGIC = [0x4b, 0x4e, 0x4c, 0x54]; /* "KNLT" LE -> TLNK */
 
   function crc16Xmodem(data) {
@@ -341,6 +396,41 @@ pre.log {
       }
     }
     return crc & 0xffff;
+  }
+
+  /* Telink B91 OTA CRC-32: poly 0xEDB88320 reflected, init 0xFFFFFFFF, NO final XOR. */
+  const CRC32_TBL = (() => {
+    const t = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let b = 0; b < 8; b++) c = (c & 1) ? ((c >>> 1) ^ 0xedb88320) : (c >>> 1);
+      t[i] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32Telink(data, start = 0, end = data.length) {
+    let c = 0xffffffff;
+    for (let i = start; i < end; i++) c = (CRC32_TBL[(c ^ data[i]) & 0xff] ^ (c >>> 8)) >>> 0;
+    return c >>> 0;
+  }
+
+  /* Standard Windows PE optional-header checksum (ignores 4-byte checksum field at peOff + 0x58). */
+  function calcPeChecksum(data) {
+    if (data.length < 0x40 || data[0] !== 0x4d || data[1] !== 0x5a) return null;
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const peOff = dv.getUint32(0x3c, true);
+    if (peOff + 0x5c > data.length || data[peOff] !== 0x50 || data[peOff + 1] !== 0x45) return null;
+    const ckOff = peOff + 0x58;
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 2) {
+      if (i === ckOff || i === ckOff + 2) continue;
+      const w = data[i] | ((i + 1 < data.length ? data[i + 1] : 0) << 8);
+      sum += w;
+      sum = (sum & 0xffff) + (sum >>> 16);
+    }
+    sum = (sum & 0xffff) + (sum >>> 16);
+    return { peOff, ckOff, checksum: ((sum + data.length) >>> 0) };
   }
 
   function cborHead(out, major, n) {
@@ -552,7 +642,128 @@ pre.log {
     const imgSize = dv.getUint32(12, true);
     if (hdrSize + imgSize > data.length) return { ok: false, error: "Truncated MCUboot image" };
     const ver = `${data[20]}.${data[21]}.${dv.getUint16(22, true)}`;
-    return { ok: true, hdrSize, imgSize, version: ver, hashRangeEnd: hdrSize + imgSize };
+    const protTlvSize = dv.getUint16(10, true);
+    return { ok: true, hdrSize, protTlvSize, imgSize, version: ver, hashRangeEnd: hdrSize + imgSize };
+  }
+
+  function parseMcubootSlot0Header(hdr32) {
+    if (!hdr32 || hdr32.length < 32) return { ok: false, error: "Slot 0 header too small" };
+    const dv = new DataView(hdr32.buffer, hdr32.byteOffset, hdr32.byteLength);
+    if (dv.getUint32(0, true) !== MCUBOOT_MAGIC) return { ok: false, error: "No MCUboot image at Slot 0 (0x10000)" };
+    const hdrSize = dv.getUint16(8, true);
+    const protTlvSize = dv.getUint16(10, true);
+    const imgSize = dv.getUint32(12, true);
+    const tlvOffset = FLASH.SLOT0_OFFSET + hdrSize + imgSize + protTlvSize;
+    if (tlvOffset > FLASH.MAX_COMBINED) return { ok: false, error: "Slot 0 image exceeds 504 KB limit" };
+    return { ok: true, hdrSize, protTlvSize, imgSize, tlvOffset };
+  }
+
+  function calcCombinedBackupSize(slot0Info, tlvHdr4) {
+    if (!slot0Info || !slot0Info.ok) return { ok: false, error: (slot0Info && slot0Info.error) || "Invalid Slot 0" };
+    let tlvTot = 0;
+    if (tlvHdr4 && tlvHdr4.length >= 4) {
+      const dv = new DataView(tlvHdr4.buffer, tlvHdr4.byteOffset, tlvHdr4.byteLength);
+      if (dv.getUint16(0, true) === MCUBOOT_TLV_MAGIC) tlvTot = dv.getUint16(2, true);
+    }
+    const total = slot0Info.tlvOffset + tlvTot;
+    if (total <= FLASH.SLOT0_OFFSET || total > FLASH.MAX_COMBINED) {
+      return { ok: false, error: `Combined backup size (${total} B) exceeds 504 KB staging limit` };
+    }
+    return { ok: true, total, tlvTot };
+  }
+
+  function validateSettingsBackup(data) {
+    if (!data || data.length !== FLASH.SETTINGS_SIZE) {
+      return { ok: false, error: `Expected exact 32 KB (${FLASH.SETTINGS_SIZE} B) NVS settings backup, got ${data ? data.length : 0} B` };
+    }
+    return { ok: true, size: data.length };
+  }
+
+  /* Scan a vendor USB-OTA .exe (or container) for an embedded Telink TLNK image
+   * verified by KNLT magic, plausible ota_size, and real Telink CRC-32. */
+  function extractTlnkFromExe(bytes) {
+    if (!bytes || bytes.length < 0x1000) return { ok: false, error: "File too small" };
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let pos = 0x20; pos <= bytes.length - 4; pos++) {
+      if (bytes[pos] !== 0x4b || bytes[pos + 1] !== 0x4e || bytes[pos + 2] !== 0x4c || bytes[pos + 3] !== 0x54) continue;
+      const fwOff = pos - 0x20;
+      if (fwOff + 0x28 > bytes.length) continue;
+      const otaSize = dv.getUint32(fwOff + 0x18, true);
+      if (otaSize < 0x1000 || otaSize > 0x40000 || fwOff + otaSize > bytes.length) continue;
+      const storedCrc = dv.getUint32(fwOff + otaSize - 4, true);
+      const calcCrc = crc32Telink(bytes, fwOff, fwOff + otaSize - 4);
+      if (storedCrc === calcCrc) {
+        return { ok: true, data: bytes.slice(fwOff, fwOff + otaSize), offset: fwOff, size: otaSize, crc32: storedCrc };
+      }
+    }
+    return { ok: false, error: "No valid TLNK firmware (KNLT + CRC-32) found in file" };
+  }
+
+  /* Womier SK75 V0104 Stock ANSI -> ISO-DE 82-LED Matrix Delta Patch (184 body bytes + CRC-32).
+   * License-clean: contains only the minimal patch delta + expected SHA-256 hashes, zero stock binaries. */
+  const SK75_V0104_SIZE = 119988;
+  const SK75_V0104_ORIG_CRC32 = 0x26526a8d;
+  const SK75_V0104_PATCHED_CRC32 = 0xa0e8a190;
+  const SK75_V0104_ORIG_SHA256 = "dc118470e96e9546ac7dd448a9e712c9617532611af2a381ea341fc0e9567d66";
+  const SK75_V0104_PATCHED_SHA256 = "6d2fe8d94cbee890acc9b00c0e65e7063054485b19a06255688233cffd815ed9";
+  const SK75_V0104_ISO_DELTA = [
+    [0x048ba,"60"],[0x09270,"10"],[0x0929e,"27"],[0x092f8,"239f"],[0x09300,"2380"],[0x09303,"0e"],
+    [0x09392,"10"],[0x09926,"10"],[0x09954,"2c"],[0x09f82,"60"],[0x0a068,"60"],[0x0a116,"60"],
+    [0x0a1c2,"26"],[0x0a1c6,"10"],[0x0a296,"60"],[0x0a2d8,"10"],[0x0a4de,"2d"],[0x0a54e,"10"],
+    [0x0a766,"10"],[0x0a82c,"2d"],[0x0a88a,"10"],[0x0a93e,"2d"],[0x0a95a,"10"],[0x0aa6a,"10"],
+    [0x0ab6e,"10"],[0x0ad22,"10"],[0x0ae1a,"10"],[0x0aed6,"10"],[0x0af7e,"10"],[0x0b0ea,"27"],
+    [0x0b0ee,"10"],[0x0b1b2,"10"],[0x0b246,"10"],[0x0b334,"10"],[0x0b4f6,"10"],[0x0b656,"10"],
+    [0x0b872,"2d"],[0x0b88e,"10"],[0x0beba,"60"],[0x0beda,"60"],[0x0c0d2,"60"],[0x0c22a,"26"],
+    [0x0c81c,"60"],[0x0f1c2,"60"],[0x145e3,"4e"],[0x145e6,"007b"],[0x1463b,"4e"],[0x14654,"f0fa"],
+    [0x146c2,"c0"],[0x1489d,"4e"],[0x148a0,"6f"],[0x199aa,"67"],[0x1b28c,"39ff"],
+    [0x1b291,"3c3d3e3f40414243444546"],[0x1b29d,"4748"],[0x1b2a0,"494a4b"],[0x1b2a8,"4c"],
+    [0x1b2aa,"4d4e"],[0x1b2ad,"4f5051"],[0x1b92d,"51"],[0x1b933,"50"],[0x1b939,"4f"],
+    [0x1b93f,"4e"],[0x1b945,"4d"],[0x1b947,"48"],[0x1b94d,"47"],[0x1b959,"46"],[0x1b95f,"45"],
+    [0x1b963,"44"],[0x1b967,"43"],[0x1b96b,"42"],[0x1b96f,"41"],[0x1b974,"43"],[0x1b976,"42"],
+    [0x1b978,"41"],[0x1b981,"43"],[0x1b983,"42"],[0x1b9a5,"43"],[0x1b9a7,"42"],[0x1b9a9,"41"],
+    [0x1b9b0,"42"],[0x1b9b2,"42"],[0x1b9b4,"41"],[0x1b9d5,"49"],[0x1b9da,"3c4a"],[0x1b9e0,"3d4b"],
+    [0x1b9e6,"3e"],[0x1b9ec,"3f"],[0x1b9f2,"404c"],[0x1b9f8,"41"],[0x1b9fe,"42"],[0x1ba04,"43"],
+    [0x1ba0a,"44"],[0x1ba10,"454d"],[0x1ba16,"464e"],[0x1ba1b,"39474f"],[0x1ba21,"ff4850"],
+    [0x1ba29,"51"],[0x1c42d,"15"],[0x1c548,"414243"],[0x1c554,"404c44"],[0x1c560,"3f"],
+    [0x1c563,"45"],[0x1c56c,"3e4d"],[0x1c56f,"46"],[0x1c578,"3d4b"],[0x1c57b,"47"],
+    [0x1c584,"3c4a4f48"],[0x1c58a,"4e"],[0x1c58e,"495051"],[0x1c5cf,"494a4b4c4d4e4f5051"],
+    [0x1c5f6,"482b2a292827262524232221202f30313233343536373839"],
+  ];
+
+  function patchSk75V0104Bin(bin) {
+    if (!bin || bin.length !== SK75_V0104_SIZE) {
+      return { ok: false, error: `Expected SK75 V0104 .bin (${SK75_V0104_SIZE} B), got ${bin ? bin.length : 0} B` };
+    }
+    const dvIn = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
+    const inCrc = dvIn.getUint32(SK75_V0104_SIZE - 4, true);
+    if (inCrc !== SK75_V0104_ORIG_CRC32 || crc32Telink(bin, 0, SK75_V0104_SIZE - 4) !== SK75_V0104_ORIG_CRC32) {
+      return { ok: false, error: "Input is not unmodified SK75 V0104 stock firmware (CRC-32 mismatch)" };
+    }
+    const out = new Uint8Array(bin);
+    for (const [off, hex] of SK75_V0104_ISO_DELTA) {
+      for (let i = 0; i < hex.length; i += 2) {
+        out[off + (i >> 1)] = parseInt(hex.slice(i, i + 2), 16);
+      }
+    }
+    const newCrc = crc32Telink(out, 0, SK75_V0104_SIZE - 4);
+    new DataView(out.buffer).setUint32(SK75_V0104_SIZE - 4, newCrc, true);
+    if (newCrc !== SK75_V0104_PATCHED_CRC32) {
+      return { ok: false, error: "Patched CRC-32 self-check failed" };
+    }
+    return { ok: true, data: out, crc32: newCrc };
+  }
+
+  function patchSk75V0104Exe(exeBytes) {
+    const ext = extractTlnkFromExe(exeBytes);
+    if (!ext.ok) return ext;
+    const pat = patchSk75V0104Bin(ext.data);
+    if (!pat.ok) return pat;
+    const outExe = new Uint8Array(exeBytes);
+    outExe.set(pat.data, ext.offset);
+    const pe = calcPeChecksum(outExe);
+    if (!pe) return { ok: false, error: "Not a valid Windows PE .exe (missing MZ/PE header)" };
+    new DataView(outExe.buffer).setUint32(pe.ckOff, pe.checksum, true);
+    return { ok: true, exeData: outExe, binData: pat.data, fwOffset: ext.offset, peChecksum: pe.checksum, ckOff: pe.ckOff };
   }
 
   function parseTelinkHeader(data) {
@@ -690,10 +901,13 @@ pre.log {
   }
 
   Object.assign(F, {
-    USB_ZMK, HID_STOCK, HID_DONGLE_PID, BLE, SMP, FLASH, MCUBOOT_MAGIC, TLNK_MAGIC,
-    crc16Xmodem, crc16Telink, cborEncode, cborDecode, smpFrame, smpParse,
+    USB_ZMK, HID_STOCK, HID_DONGLE_PID, BLE, SMP, FLASH, MCUBOOT_MAGIC, MCUBOOT_TLV_MAGIC, TLNK_MAGIC,
+    SK75_V0104_SIZE, SK75_V0104_ORIG_CRC32, SK75_V0104_PATCHED_CRC32, SK75_V0104_ORIG_SHA256, SK75_V0104_PATCHED_SHA256,
+    crc16Xmodem, crc16Telink, crc32Telink, calcPeChecksum, cborEncode, cborDecode, smpFrame, smpParse,
     smpSerialEncode, SerialDecoder, BleDecoder,
-    parseMcubootHeader, parseTelinkHeader, isClearedTlnk, repairStockBackup, normalizeRestoreImage, calcStagingLayout, buildOtaSegment, hexOf,
+    parseMcubootHeader, parseMcubootSlot0Header, calcCombinedBackupSize, validateSettingsBackup,
+    parseTelinkHeader, isClearedTlnk, repairStockBackup, normalizeRestoreImage, calcStagingLayout, buildOtaSegment, hexOf,
+    extractTlnkFromExe, patchSk75V0104Bin, patchSk75V0104Exe,
     normalizeReleaseCatalog, layoutFamily, connLabel, resolvePickerState,
   });
 })();
@@ -1033,6 +1247,9 @@ pre.log {
     $("btn-br-flash").disabled = !brSess || !$("chk-backup-done").checked || !hasCombinedFw;
     $("btn-br-disc").hidden = !brSess;
     $("btn-rst-backup").disabled = !rstSess;
+    $("btn-rst-backup-settings").disabled = !rstSess;
+    $("btn-rst-backup-combined").disabled = !rstSess;
+    $("btn-rst-settings-flash").disabled = !rstSess || !localSettingsBin;
     $("btn-rst-flash").disabled = !rstSess || !localRestoreBin;
     $("btn-rst-disc").hidden = !rstSess;
   }
@@ -1339,16 +1556,106 @@ pre.log {
     log("Commit triggered — keyboard is writing 0x0 and rebooting!");
   }
 
-  /* ---- TAB 2 STAGE 2 (Bridge) & TAB 3 (Restore) wiring ---- */
+  /* ---- TAB 2 STAGE 2 (Bridge) & TAB 3 (Restore, Settings, Extractor & Patcher) wiring ---- */
   let brSess = null, localCombinedBin = null;
-  let rstSess = null, localRestoreBin = null;
+  let rstSess = null, localRestoreBin = null, localSettingsBin = null;
+  let vendorExtractedBin = null, vendorPatchedBin = null, vendorPatchedExe = null;
+
+  function downloadBytes(bytes, filename) {
+    const blob = new Blob([bytes], { type: "application/octet-stream" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  async function runFlashRegionBackup(sess, startOff, total, filename, progEl, txtEl, wrapEl) {
+    wrapEl.hidden = false;
+    const out = new Uint8Array(total);
+    const t0 = performance.now();
+    log(`Reading ${total} B (0x${startOff.toString(16).toUpperCase()}..0x${(startOff + total).toString(16).toUpperCase()}) via flash_mgmt...`);
+    for (let off = 0; off < total; off += F.FLASH.WRITE_CHUNK) {
+      const len = Math.min(F.FLASH.WRITE_CHUNK, total - off);
+      const r = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: startOff + off, len }, 5000);
+      if (r.rc || !r.data) throw new Error(`Read failed at 0x${(startOff + off).toString(16)}: rc=${r.rc}`);
+      out.set(r.data, off);
+      if ((off & 0x1fff) === 0 || off + len >= total) {
+        const pct = Math.round(((off + len) * 100) / total);
+        progEl.value = pct;
+        txtEl.textContent = `Backup ${pct}% (${off + len}/${total} B, ${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+      }
+    }
+    downloadBytes(out, filename);
+    log(`Backup saved as ${filename} (${out.length} B).`);
+  }
+
+  async function runCombinedBackup(sess, progEl, txtEl, wrapEl) {
+    const h = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: F.FLASH.SLOT0_OFFSET, len: 32 }, 5000);
+    if (h.rc || !h.data) throw new Error("Failed to read Slot 0 header at 0x10000");
+    const slot0 = F.parseMcubootSlot0Header(h.data);
+    if (!slot0.ok) throw new Error(slot0.error);
+    const tlv = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: slot0.tlvOffset, len: 4 }, 5000);
+    const sz = F.calcCombinedBackupSize(slot0, (!tlv.rc && tlv.data) ? tlv.data : null);
+    if (!sz.ok) throw new Error(sz.error);
+    log(`Detected ZMK Combined image: MCUboot + Slot 0 = ${sz.total} B (TLV ${sz.tlvTot} B, <= 504 KB).`);
+    await runFlashRegionBackup(sess, 0, sz.total, "zmk_combined_backup.bin", progEl, txtEl, wrapEl);
+  }
+
+  async function runSettingsRestore(sess, data, progEl, txtEl, wrapEl) {
+    const v = F.validateSettingsBackup(data);
+    if (!v.ok) throw new Error(v.error);
+    wrapEl.hidden = false;
+    const base = F.FLASH.SETTINGS_OFFSET;
+    const t0 = performance.now();
+    log(`Erasing ZMK NVS settings 0x${base.toString(16)} (${data.length} B)...`);
+    progEl.value = 0; txtEl.textContent = "Erasing settings NVS (32 KB)...";
+    const er = await sess.request(F.SMP.WRITE, F.SMP.GROUP_FLASH, 0, { off: base, len: data.length }, 15000);
+    if (er.rc) throw new Error("Settings erase failed: rc=" + er.rc);
+
+    log(`Writing ${data.length} B to NVS 0x${base.toString(16)}...`);
+    for (let off = 0; off < data.length; off += F.FLASH.WRITE_CHUNK) {
+      const chunk = data.subarray(off, Math.min(off + F.FLASH.WRITE_CHUNK, data.length));
+      const wr = await sess.request(F.SMP.WRITE, F.SMP.GROUP_FLASH, 1, { off: base + off, data: chunk }, 5000);
+      if (wr.rc) throw new Error(`Settings write failed at 0x${off.toString(16)}: rc=${wr.rc}`);
+      if ((off & 0xfff) === 0 || off + chunk.length >= data.length) {
+        const pct = Math.round(((off + chunk.length) * 50) / data.length);
+        progEl.value = pct;
+        txtEl.textContent = `Writing settings ${pct * 2}%`;
+      }
+    }
+
+    log("Verifying restored NVS settings byte-for-byte...");
+    for (let off = 0; off < data.length; off += F.FLASH.WRITE_CHUNK) {
+      const len = Math.min(F.FLASH.WRITE_CHUNK, data.length - off);
+      const rr = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: base + off, len }, 5000);
+      if (rr.rc || !rr.data || rr.data.length !== len) throw new Error(`Settings verify failed at 0x${off.toString(16)}`);
+      for (let i = 0; i < len; i++) {
+        if (rr.data[i] !== data[off + i]) throw new Error(`Settings verify mismatch at 0x${(off + i).toString(16)}!`);
+      }
+      if ((off & 0xfff) === 0 || off + len >= data.length) {
+        const pct = 50 + Math.round(((off + len) * 50) / data.length);
+        progEl.value = pct;
+        txtEl.textContent = `Verifying settings ${(pct - 50) * 2}% (${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+      }
+    }
+
+    log("Settings restore verified! Rebooting keyboard so ZMK reloads NVS...");
+    await sess.request(F.SMP.WRITE, F.SMP.GROUP_OS, 5, {}, 5000).catch(() => {});
+  }
 
   $("file-combined-fw").addEventListener("change", async () => {
     localCombinedBin = await readFileInput($("file-combined-fw"));
     if (localCombinedBin) {
       const info = F.parseTelinkHeader(localCombinedBin);
-      $("combined-fw-info").textContent = info.ok ? `Valid TLNK combined (${localCombinedBin.length} B)` : info.error;
-      if (!info.ok) localCombinedBin = null;
+      const layout = F.calcStagingLayout(localCombinedBin.length);
+      if (!layout.ok) {
+        $("combined-fw-info").textContent = `Too large (${(localCombinedBin.length / 1024).toFixed(1)} KB > 504 KB staging limit — e.g. 1016 KB full dump cannot be flashed directly).`;
+        localCombinedBin = null;
+      } else if (!info.ok) {
+        $("combined-fw-info").textContent = info.error;
+        localCombinedBin = null;
+      } else {
+        $("combined-fw-info").textContent = `Valid TLNK combined (${localCombinedBin.length} B, <= 504 KB)`;
+      }
     } else $("combined-fw-info").textContent = "";
     updateButtons();
   });
@@ -1378,15 +1685,41 @@ pre.log {
     } catch (e) { log("Stage 2 error: " + e.message); }
   });
 
+  $("file-settings-fw").addEventListener("change", async () => {
+    const raw = await readFileInput($("file-settings-fw"));
+    if (raw) {
+      const v = F.validateSettingsBackup(raw);
+      localSettingsBin = v.ok ? raw : null;
+      $("settings-fw-info").textContent = v.ok ? `Ready (${raw.length} B NVS backup)` : v.error;
+    } else {
+      localSettingsBin = null;
+      $("settings-fw-info").textContent = "";
+    }
+    updateButtons();
+  });
+
   $("file-restore-fw").addEventListener("change", async () => {
     const raw = await readFileInput($("file-restore-fw"));
     if (raw) {
-      const norm = F.normalizeRestoreImage(raw);
+      let candidate = raw;
+      let notePrefix = "";
+      if (raw.length >= 2 && raw[0] === 0x4d && raw[1] === 0x5a) {
+        const ext = F.extractTlnkFromExe(raw);
+        if (!ext.ok) {
+          localRestoreBin = null;
+          $("restore-fw-info").textContent = ext.error;
+          updateButtons();
+          return;
+        }
+        candidate = ext.data;
+        notePrefix = `Extracted TLNK from .exe (offset 0x${ext.offset.toString(16).toUpperCase()}, CRC OK): `;
+      }
+      const norm = F.normalizeRestoreImage(candidate);
       if (norm.ok) {
         localRestoreBin = norm.data;
-        $("restore-fw-info").textContent = norm.trimmed
+        $("restore-fw-info").textContent = notePrefix + (norm.trimmed
           ? `Full dump auto-trimmed to TLNK Stock image (${norm.data.length} B)`
-          : `Ready (${norm.data.length} B)`;
+          : `Ready (${norm.data.length} B)`);
       } else {
         localRestoreBin = null;
         $("restore-fw-info").textContent = norm.error;
@@ -1398,6 +1731,86 @@ pre.log {
     updateButtons();
   });
 
+  $("file-vendor-exe").addEventListener("change", async () => {
+    vendorExtractedBin = null; vendorPatchedBin = null; vendorPatchedExe = null;
+    ["btn-exe-dl-bin", "btn-exe-use-restore", "btn-sk75-dl-bin", "btn-sk75-dl-exe", "btn-sk75-use-restore"].forEach((id) => { $(id).hidden = true; });
+    const st = $("vendor-tool-status");
+    const raw = await readFileInput($("file-vendor-exe"));
+    if (!raw) { st.hidden = true; return; }
+    const isExe = raw.length >= 2 && raw[0] === 0x4d && raw[1] === 0x5a;
+    let bin = raw;
+    let extInfo = null;
+    if (isExe) {
+      extInfo = F.extractTlnkFromExe(raw);
+      if (!extInfo.ok) {
+        st.className = "banner err"; st.hidden = false;
+        st.textContent = extInfo.error;
+        return;
+      }
+      bin = extInfo.data;
+      vendorExtractedBin = bin;
+      $("btn-exe-dl-bin").hidden = false;
+      $("btn-exe-use-restore").hidden = false;
+    }
+    const sha = F.hexOf(new Uint8Array(await crypto.subtle.digest("SHA-256", bin)));
+    if (sha === F.SK75_V0104_ORIG_SHA256) {
+      if (isExe) {
+        const res = F.patchSk75V0104Exe(raw);
+        if (res.ok) {
+          const outSha = F.hexOf(new Uint8Array(await crypto.subtle.digest("SHA-256", res.binData)));
+          if (outSha === F.SK75_V0104_PATCHED_SHA256) {
+            vendorPatchedBin = res.binData;
+            vendorPatchedExe = res.exeData;
+            $("btn-sk75-dl-bin").hidden = false;
+            $("btn-sk75-dl-exe").hidden = false;
+            $("btn-sk75-use-restore").hidden = false;
+            st.className = "banner ok"; st.hidden = false;
+            st.textContent = `Womier SK75 V0104 .exe verified (fw @ 0x${extInfo.offset.toString(16).toUpperCase()}, ${bin.length} B, SHA-256 OK). ISO-DE 82-LED patch ready (.bin + in-place .exe with PE checksum 0x${res.peChecksum.toString(16).toUpperCase()}).`;
+            return;
+          }
+        }
+      } else {
+        const res = F.patchSk75V0104Bin(bin);
+        if (res.ok) {
+          const outSha = F.hexOf(new Uint8Array(await crypto.subtle.digest("SHA-256", res.data)));
+          if (outSha === F.SK75_V0104_PATCHED_SHA256) {
+            vendorPatchedBin = res.data;
+            $("btn-sk75-dl-bin").hidden = false;
+            $("btn-sk75-use-restore").hidden = false;
+            st.className = "banner ok"; st.hidden = false;
+            st.textContent = `Womier SK75 V0104 .bin verified (${bin.length} B, SHA-256 OK). ISO-DE 82-LED patch ready (output SHA-256 verified).`;
+            return;
+          }
+        }
+      }
+    }
+    if (isExe) {
+      st.className = "banner ok"; st.hidden = false;
+      st.textContent = `Extracted valid TLNK firmware from .exe (offset 0x${extInfo.offset.toString(16).toUpperCase()}, ${bin.length} B, Telink CRC-32 0x${extInfo.crc32.toString(16).toUpperCase()}).`;
+    } else {
+      st.className = "banner warn"; st.hidden = false;
+      st.textContent = `Loaded .bin (${bin.length} B, SHA-256 ${sha.slice(0, 12)}...). Not unmodified SK75 V0104 stock firmware (patcher only applies to SK75 V0104).`;
+    }
+  });
+
+  $("btn-exe-dl-bin").addEventListener("click", () => { if (vendorExtractedBin) downloadBytes(vendorExtractedBin, "extracted_stock_fw.bin"); });
+  $("btn-exe-use-restore").addEventListener("click", () => {
+    if (!vendorExtractedBin) return;
+    localRestoreBin = vendorExtractedBin;
+    $("restore-fw-info").textContent = `Loaded extracted Stock .bin (${vendorExtractedBin.length} B) ready for Restore`;
+    updateButtons();
+    log(`Loaded extracted Stock firmware (${vendorExtractedBin.length} B) into Stock Restore.`);
+  });
+  $("btn-sk75-dl-bin").addEventListener("click", () => { if (vendorPatchedBin) downloadBytes(vendorPatchedBin, "SK75_V0104_ISO_DE_82LED.bin"); });
+  $("btn-sk75-dl-exe").addEventListener("click", () => { if (vendorPatchedExe) downloadBytes(vendorPatchedExe, "SK75_V0104_ISO_DE_82LED.exe"); });
+  $("btn-sk75-use-restore").addEventListener("click", () => {
+    if (!vendorPatchedBin) return;
+    localRestoreBin = vendorPatchedBin;
+    $("restore-fw-info").textContent = `Loaded SK75 V0104 ISO-DE 82-LED patched .bin (${vendorPatchedBin.length} B) ready for Restore`;
+    updateButtons();
+    log(`Loaded SK75 V0104 ISO-DE 82-LED patched firmware (${vendorPatchedBin.length} B) into Stock Restore.`);
+  });
+
   $("btn-rst-connect").addEventListener("click", async () => {
     try {
       if (rstSess) await rstSess.close();
@@ -1407,7 +1820,16 @@ pre.log {
     } catch (e) { log("Connect error: " + e.message); }
   });
   $("btn-rst-disc").addEventListener("click", async () => { if (rstSess) await rstSess.close(); rstSess = null; updateButtons(); });
+  $("btn-rst-backup-settings").addEventListener("click", () => runFlashRegionBackup(rstSess, F.FLASH.SETTINGS_OFFSET, F.FLASH.SETTINGS_SIZE, "zmk_settings_backup.bin", $("rst-prog"), $("rst-prog-txt"), $("rst-prog-wrap")).catch((e) => log("Settings backup error: " + e.message)));
+  $("btn-rst-backup-combined").addEventListener("click", () => runCombinedBackup(rstSess, $("rst-prog"), $("rst-prog-txt"), $("rst-prog-wrap")).catch((e) => log("Combined backup error: " + e.message)));
   $("btn-rst-backup").addEventListener("click", () => runFlashBackup(rstSess, $("rst-prog"), $("rst-prog-txt"), $("rst-prog-wrap")).catch((e) => log("Backup error: " + e.message)));
+  $("btn-rst-settings-flash").addEventListener("click", async () => {
+    try {
+      if (!confirm("Overwrite ZMK NVS settings (0xF0000..0xF7FFF, 32 KB) and reboot keyboard?")) return;
+      await runSettingsRestore(rstSess, localSettingsBin, $("rst-prog"), $("rst-prog-txt"), $("rst-prog-wrap"));
+      await rstSess.close(); rstSess = null; updateButtons();
+    } catch (e) { log("Settings restore error: " + e.message); }
+  });
   $("btn-rst-flash").addEventListener("click", async () => {
     try {
       if (!confirm(`Restore ${localRestoreBin.length} B to flash 0x0 and reboot? Do NOT unplug USB!`)) return;

@@ -126,5 +126,46 @@ const pt = F.resolvePickerState(testCat, {});
 check("Picker exposes testImage=true for pre-release manifests and false for stable",
   pt && pt.testImage === true && pt.versions[0].testImage === true && p1.testImage === false);
 
+// 8. ZMK Settings (32 KB) & ZMK Combined (~400 KB) backup validators
+check("Settings backup validator accepts exact 32 KB and rejects other sizes",
+  F.validateSettingsBackup(new Uint8Array(0x8000)).ok && !F.validateSettingsBackup(new Uint8Array(1024)).ok);
+const s0Hdr = new Uint8Array(32);
+const s0Dv = new DataView(s0Hdr.buffer);
+s0Dv.setUint32(0, F.MCUBOOT_MAGIC, true);
+s0Dv.setUint16(8, 512, true);
+s0Dv.setUint16(10, 0, true);
+s0Dv.setUint32(12, 340000, true);
+const s0Info = F.parseMcubootSlot0Header(s0Hdr);
+const tlvHdr = new Uint8Array(4);
+new DataView(tlvHdr.buffer).setUint16(0, F.MCUBOOT_TLV_MAGIC, true);
+new DataView(tlvHdr.buffer).setUint16(2, 420, true);
+const combSz = F.calcCombinedBackupSize(s0Info, tlvHdr);
+check("Combined backup size includes MCUboot (64 KB) + Slot 0 + TLV trailer (<= 504 KB)",
+  s0Info.ok && combSz.ok && combSz.total === 0x10000 + 512 + 340000 + 420 && combSz.total <= F.FLASH.MAX_COMBINED);
+const hugeS0 = new Uint8Array(32);
+new DataView(hugeS0.buffer).setUint32(0, F.MCUBOOT_MAGIC, true);
+new DataView(hugeS0.buffer).setUint16(8, 512, true);
+new DataView(hugeS0.buffer).setUint32(12, 500000, true);
+check("Combined backup refuses > 504 KB image", !F.parseMcubootSlot0Header(hugeS0).ok);
+
+// 9. Telink CRC-32, PE checksum, TLNK .exe extractor & SK75 V0104 patcher guards
+const fakeExe = new Uint8Array(0x4000);
+fakeExe[0] = 0x4d; fakeExe[1] = 0x5a; /* MZ */
+new DataView(fakeExe.buffer).setUint32(0x3c, 0x80, true);
+fakeExe[0x80] = 0x50; fakeExe[0x81] = 0x45; /* PE */
+const embOff = 0x1000, embSz = 0x2000;
+fakeExe.set(F.TLNK_MAGIC, embOff + 0x20);
+new DataView(fakeExe.buffer).setUint32(embOff + 0x18, embSz, true);
+const embCrc = F.crc32Telink(fakeExe, embOff, embOff + embSz - 4);
+new DataView(fakeExe.buffer).setUint32(embOff + embSz - 4, embCrc, true);
+const peInfo = F.calcPeChecksum(fakeExe);
+check("PE checksum computes offset 0xD8 and non-zero value", peInfo && peInfo.ckOff === 0xd8 && peInfo.checksum > 0);
+const ext = F.extractTlnkFromExe(fakeExe);
+check("extractTlnkFromExe locates embedded TLNK firmware and verifies Telink CRC-32",
+  ext.ok && ext.offset === embOff && ext.size === embSz && ext.crc32 === embCrc);
+fakeExe[embOff + 0x100] ^= 0xff; /* corrupt 1 byte */
+check("extractTlnkFromExe rejects corrupted CRC-32", !F.extractTlnkFromExe(fakeExe).ok);
+check("patchSk75V0104Bin rejects non-SK75 input", !F.patchSk75V0104Bin(new Uint8Array(F.SK75_V0104_SIZE)).ok);
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;
