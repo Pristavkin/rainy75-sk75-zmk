@@ -20,7 +20,7 @@ extended from **[`scholzri/rainy75-zmk`](https://github.com/scholzri/rainy75-zmk
 > ### ⚠️ Warning — Flash at Your Own Risk & Hardware Test Status
 >
 > - **Flashing firmware can brick your keyboard.** This is unofficial, community open-source firmware provided **AS-IS with NO WARRANTY** (see [LICENSE](LICENSE)). Always download and keep a **backup of your stock firmware** before flashing. A failed or wrong flash can render the keyboard unresponsive, requiring hardware recovery via the **SWS** pads with a Telink burning board ([recovery guide](docs/recovery.md)). **Proceed strictly at your own risk.**
-> - **Hardware test status:** In this fork, **only the Womier SK75 ISO-DE with the 2.4 GHz Evision dongle (`--sk75 --iso --rf24g`)** has been **hardware-tested and verified**. Womier SK75 ANSI (`--sk75 --ansi`) and Rainy 75 Pro ISO/ANSI targets (`--rainy75 --iso` / `--rainy75 --ansi`, with and without `--rf24g`) are compiled by CI, but **2.4 GHz (`--rf24g`) on Rainy 75 Pro hardware and SK75 ANSI hardware have not been tested in this fork**.
+> - **Hardware test status:** In this fork, **Womier SK75 ISO-DE + 2.4 GHz (`--sk75 --iso --rf24g`)** is fully hardware-verified end-to-end, and **Rainy 75 Pro ANSI + 2.4 GHz (`--rainy75 --ansi --rf24g`)** has been **community-tested** with the stock `320F:5088` dongle ([PR #64 test report](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7760236121)). Rainy 75 Pro ISO/ANSI USB+BLE targets are inherited from upstream (`scholzri/rainy75-zmk`); **SK75 ANSI** and **Rainy 75 Pro ISO + 2.4 GHz** are compiled by CI but not yet hardware-tested.
 > - **Not affiliated** with or endorsed by **Womier**, **Wobkey**, **Telink**, or **Evision**.
 
 ---
@@ -73,7 +73,7 @@ Use **Chrome or Edge** on desktop (Web Serial / WebHID / Web Bluetooth):
 | **Rainy 75 Pro ISO-DE (USB + BLE)** | `--rainy75 --iso` | ✅ | ℹ️ Upstream-verified in `scholzri/rainy75-zmk` |
 | **Rainy 75 Pro ISO-DE + 2.4 GHz** | `--rainy75 --iso --rf24g` | ✅ | ❌ **Not hardware-tested yet** |
 | **Rainy 75 Pro ANSI (USB + BLE)** | `--rainy75 --ansi` | ✅ | ℹ️ Upstream-verified in `scholzri/rainy75-zmk` |
-| **Rainy 75 Pro ANSI + 2.4 GHz** | `--rainy75 --ansi --rf24g` | ✅ | ❌ **Not hardware-tested yet** |
+| **Rainy 75 Pro ANSI + 2.4 GHz** | `--rainy75 --ansi --rf24g` | ✅ | ✅ **Community-tested** (stock `320F:5088` dongle pairing + typing — [PR #64](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7760236121)) |
 
 ---
 

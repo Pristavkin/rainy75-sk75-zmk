@@ -29,8 +29,10 @@ Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht fü
 
 - [ ] **Weitere TLSR9511-Boards & Layouts:** Dank orthogonaler Build-Flags (`--rainy75`/`--sk75` + `--iso`/`--ansi` + `--rf24g`) bei Bedarf neue Boards ergänzen.
 - [ ] **Hardware-Verifikation offener Targets:**
-  - Womier SK75 ANSI (`--sk75 --ansi` / `--rf24g`)
-  - Rainy 75 Pro ISO/ANSI + 2,4 GHz Dongle (`--rainy75 --iso/--ansi --rf24g`)
+  - [x] Rainy 75 Pro ANSI + 2,4 GHz Dongle (`--rainy75 --ansi --rf24g`): Community-getestet (`Fn+F4`-Pairing + alle Tasten über Original-Dongle `320F:5088` bestätigt von `@cynagenautes` in [PR #64](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7760236121))
+  - [ ] Rainy 75 Pro ISO-DE + 2,4 GHz Dongle (`--rainy75 --iso --rf24g`)
+  - [ ] Womier SK75 ANSI (`--sk75 --ansi` / `--rf24g`)
+- [ ] **Optionales NKRO unter Windows (Upstream [PR #61](https://github.com/scholzri/rainy75-zmk/pull/61)):** Falls Compact NKRO (`>6` Tasten gleichzeitig) angeboten werden soll, Patch `0010-zmk-b91-usb-nkro-short-packet.patch` übernehmen (verhindert Windows Code 10 bei 96-Byte-Deskriptor).
 - [ ] **WebFlasher / Testing UX:** Optionaler Hinweis oder Support für `--test-image`-Builds zum risikolosen Ausprobieren vor `Confirm Running Image`.
 - [ ] **Live Keyboard Settings (mcumgr Group 67):** Ggf. weitere optionale 2,4-GHz-Aktionen (z. B. Pairing-Trigger / Pair-Reset).
 - [ ] **Synchroner Gerätewechsel mit Logitech M720 Triathlon:** Weiter evaluieren (Multi-Host-Sync zwischen Maus-Kanal und Tastatur-Output).
