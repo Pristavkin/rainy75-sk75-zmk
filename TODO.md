@@ -47,7 +47,24 @@ Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht fü
 - [ ] **Optionales NKRO unter Windows (Upstream [PR #61](https://github.com/scholzri/rainy75-zmk/pull/61)):** Falls Compact NKRO (`>6` Tasten gleichzeitig) angeboten werden soll, Patch `0010-zmk-b91-usb-nkro-short-packet.patch` übernehmen (verhindert Windows Code 10 bei 96-Byte-Deskriptor).
 - [ ] **WebFlasher / Testing UX:** Optionaler Hinweis oder Support für `--test-image`-Builds zum risikolosen Ausprobieren vor `Confirm Running Image`.
 - [ ] **Live Keyboard Settings (mcumgr Group 67):** Ggf. weitere optionale 2,4-GHz-Aktionen (z. B. Pairing-Trigger / Pair-Reset).
-- [ ] **Synchroner Gerätewechsel mit Logitech M720 Triathlon:** Weiter evaluieren (Multi-Host-Sync zwischen Maus-Kanal und Tastatur-Output).
+- [ ] **BLE-Maus-Host / KVM-Passthrough (z. B. Logitech M720 über ZMK-Profile umschalten):**
+  - **Ziel:** Eine externe BLE-Maus (Zielgerät: Logitech M720 Triathlon) direkt per Bluetooth mit der Womier SK75 koppeln (ZMK agiert als BLE HID Host / HOGP-Client). Eingehende Maus-HID-Reports werden über das ZMK-Pointing-Subsystem an das aktuell gewählte USB- oder BLE-Profil (`&bt BT_SEL`) weitergeleitet, sodass Tastatur und Maus gemeinsam zwischen PCs umgeschaltet werden.
+  - **Technischer Ansatz:** Community-Modul `tadakado/zmk-ble-mouse-host` evaluieren und integrieren (alternativ prüfen, ob offizieller ZMK-Support aus [ZMK Issue #2395](https://github.com/zmkfirmware/zmk/issues/2395) inzwischen verfügbar ist).
+  - **Kompatibilitätshinweise (Repo-Stand TLSR9511 / B91, ZMK `27afcb11` / Zephyr `4.1.0`):**
+    - **Haupt-Blocker (`openll` BLE-Controller):** Der Standard-BLE-Link-Layer (`zmk/drivers/bluetooth/openll/`) unterstützt aktuell **nur die Peripheral-Rolle** (bis zu 3–5 Peripheral-Links, kein Scanner / Initiator / `CONFIG_BT_CENTRAL`). Für `zmk-ble-mouse-host` müsste entweder `openll` um BLE-Central-Multi-Role erweitert werden oder der optionale proprietäre Telink-Blob (`--blob`, derzeit nur 1 Peripheral-Link, nicht mit `--rf24g` kombinierbar) auf Multi-Role geprüft werden.
+    - **Speicher-Reserven:** Flash im 448-KB-MCUboot-Slot 0 bietet noch ca. ~108 KB Reserve (`~340 KB` belegt mit `--rf24g`). DLM-SRAM ist mit `openll` (3× 251-Octet-Queues) bereits zu ~104 KB von 128 KB belegt — bei `+1` BLE-Link und `CONFIG_ZMK_POINTING` wird voraussichtlich Buffer-/Queue-Tuning nötig.
+    - **Koexistenz mit `--rf24g`:** Da der B91 nur ein gemeinsames 2,4-GHz-Radio hat und `--rf24g` BLE bei aktivem Dongle-Output pausiert, wäre BLE-Maus-Passthrough primär im **USB- und BLE-Output-Modus** nutzbar (nicht parallel zu 2,4-GHz-Dongle-Output).
+  - **Offene Arbeitspakete:**
+    - [ ] Prüfen, ob der MCU/Zephyr-BLE-Stack im SK75-Port simultanen BLE-Central- und Peripheral-Betrieb (Multi-Role) unterstützt (insbesondere Erweiterbarkeit von `openll` vs. `--blob`) und ausreichend Flash/RAM bietet.
+    - [ ] Modul `tadakado/zmk-ble-mouse-host` in `west.yml` einbinden und Kompatibilität mit dem gepinnten ZMK-Stand (`27afcb11` / Zephyr `4.1.0`) testen.
+    - [ ] Kconfig anpassen: `CONFIG_ZMK_POINTING=y` aktivieren sowie `CONFIG_BT_MAX_CONN` und `CONFIG_BT_MAX_PAIRED` jeweils um `+1` erhöhen.
+    - [ ] Keymap-Bindings für Pairing/Clearing der BLE-Maus (und ggf. Aktivieren/Deaktivieren) ergänzen.
+    - [ ] Funktionstest mit Logitech M720 (Bewegung, Klicks, Scrollrad, Profilwechsel zwischen Hosts, Wake-up aus Sleep).
+  - **Bekannte Einschränkungen / Risiken (zur späteren Abwägung):**
+    - Erhöhter Akkuverbrauch durch zusätzliche aktive BLE-Central-Verbindung und ~90–125 Hz Maus-Polling.
+    - Double-Hop-Latenz (`Maus -> Tastatur -> PC`).
+    - Logi Options+ und proprietäre HID++-Funktionen (z. B. Daumen-Gestentaste, ggf. horizontales Kippen des Mausrads) funktionieren voraussichtlich nicht, da der Host nur den kombinierten ZMK-HID-Deskriptor sieht.
+    - Einmaliges Neu-Pairing der Tastatur an allen Hosts erforderlich, sobald sich der HID-Deskriptor durch `CONFIG_ZMK_POINTING` ändert.
 
 ---
 
