@@ -14,6 +14,10 @@ Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht fü
 - [ ] **OTA Bridge board-agnostisch benennen (`ZMK OTA Bridge`):**
   - `conf/ota-bridge.conf`: `CONFIG_ZMK_KEYBOARD_NAME="ZMK OTA Bridge"` (statt `"Rainy 75 Bridge"`).
   - `web/flasher/index.html` & `docs/protocols.md`: Texte/Logs auf `ZMK OTA Bridge` aktualisieren (Hinweis: erst kurz vor dem `v0.4.3`-Release auf GitHub Pages deployen, damit der Hinweis zu `bridge_ota.bin` passt).
+- [ ] **WebFlasher Tab 3 — praxisnahe Backups statt reinem 1016-KB-Full-Dump:**
+  - **ZMK Settings Backup & Restore (32 KB NVS, `0xF0000..0xF7FFF`):** Sichert & stellt ZMK-Studio-Keymaps, BLE-Pairings, 2,4-GHz-Pairing und Live-Keyboard-Settings in ~1–2 s direkt über `flash_mgmt` (Group 64) wieder her (mit anschließendem Reboot, ohne Bootloader/Firmware/Kalibrierung anzufassen).
+  - **ZMK Combined Backup & Restore (MCUboot + aktives Slot 0, ~400 KB ≤ 504 KB):** Statt eines 1016-KB-Gesamtdumps direkt ein sofort wieder einspielbares `combined.bin` dumpen (funktioniert sowohl im WebFlasher Schritt 3 / Tab 3 als auch für SWS-Recovery).
+  - **Frühzeitige Größenprüfung bei lokaler Dateiauswahl (`file-combined-fw`):** Sofort beim Auswählen einer zu großen Datei (> 504 KB, z. B. 1016-KB-Dump) klar warnen, nicht erst beim Klick auf *Flash*.
 
 ---
 
