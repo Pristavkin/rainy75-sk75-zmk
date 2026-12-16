@@ -71,5 +71,50 @@ check("Staging refuses image colliding with >= 0xFE000", !stgTooBig.ok);
 check("WebHID filter targets wired keyboard (320F:5055), never dongle (5088)",
   F.HID_STOCK.vendorId === 0x320f && F.HID_STOCK.productId === 0x5055 && F.HID_DONGLE_PID === 0x5088);
 
+// 6. Multi-release catalog & Board/Layout/Connectivity/Version picker
+const sampleCatalog = F.normalizeReleaseCatalog({
+  latest: "v0.4.2",
+  releases: [
+    {
+      version: "v0.4.2",
+      built_at: "2026-12-16T00:00:00Z",
+      path: "v0.4.2/",
+      manifest: {
+        version: "v0.4.2",
+        bridge: { file: "bridge_ota.bin", size: 90000 },
+        builds: [
+          { id: "sk75-iso-rf24g", board: "Womier SK75", layout: "ISO-DE (82-key)", rf24g: true, signed: { file: "sk75-iso-rf24g-zmk.signed.bin", size: 340094 } },
+          { id: "sk75-iso", board: "Womier SK75", layout: "ISO-DE (82-key)", rf24g: false, signed: { file: "sk75-iso-zmk.signed.bin", size: 329400 } },
+          { id: "sk75-ansi-rf24g", board: "Womier SK75", layout: "ANSI (81-key)", rf24g: true, signed: { file: "sk75-ansi-rf24g-zmk.signed.bin", size: 340182 } },
+          { id: "rainy75-iso-rf24g", board: "Rainy 75 Pro", layout: "ISO-DE (83-key)", rf24g: true, signed: { file: "rainy75-iso-rf24g-zmk.signed.bin", size: 340182 } },
+          { id: "rainy75-ansi", board: "Rainy 75 Pro", layout: "ANSI (81-key)", rf24g: false, signed: { file: "rainy75-ansi-zmk.signed.bin", size: 329548 } },
+        ],
+      },
+    },
+    {
+      version: "v0.4.1-sk75",
+      built_at: "2026-12-15T20:00:00Z",
+      path: "v0.4.1-sk75/",
+      manifest: {
+        version: "v0.4.1-sk75",
+        bridge: { file: "bridge_ota.bin", size: 89000 },
+        builds: [
+          { id: "sk75-iso-rf24g", board: "Womier SK75", layout: "ISO-DE (82-key)", rf24g: true, signed: { file: "sk75-iso-rf24g-zmk.signed.bin", size: 339900 } },
+          { id: "rainy75-iso", board: "Rainy 75 Pro", layout: "ISO-DE (83-key)", rf24g: false, signed: { file: "rainy75-iso-zmk.signed.bin", size: 329000 } },
+        ],
+      },
+    },
+  ],
+});
+const p1 = F.resolvePickerState(sampleCatalog, { version: "v0.4.2", board: "Rainy 75 Pro", layout: "ISO-DE (82-key)", rf24g: true });
+check("Picker preserves ISO family when switching board (82-key -> 83-key)",
+  p1 && p1.build.id === "rainy75-iso-rf24g" && p1.release.path === "v0.4.2/");
+const p2 = F.resolvePickerState(sampleCatalog, { version: "v0.4.1-sk75", board: "Womier SK75", layout: "ANSI (81-key)", rf24g: true });
+check("Picker falls back gracefully when older release lacks ANSI build",
+  p2 && p2.build.id === "sk75-iso-rf24g" && p2.release.path === "v0.4.1-sk75/");
+const legacyCat = F.normalizeReleaseCatalog(sampleCatalog.releases[0].manifest);
+check("Catalog normalizes legacy single manifest.json fallback",
+  legacyCat.releases.length === 1 && legacyCat.releases[0].path === "" && F.connLabel(true) === "USB + BLE + 2.4G Dongle" && F.connLabel(false) === "USB + BLE");
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;

@@ -83,7 +83,13 @@ jobs:
           ./build.sh -p -b
 
       - name: Build full firmware matrix
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
         run: |
+          if [[ "$RELEASE_TAG" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            export FW_VERSION="${BASH_REMATCH[1]}"
+            echo "Using MCUboot image version FW_VERSION=$FW_VERSION (from $RELEASE_TAG)"
+          fi
           mkdir -p dist/firmware
           cp build-mcuboot/zephyr/zephyr.bin dist/firmware/mcuboot.bin
           cp build-bridge/bridge_ota.bin dist/firmware/bridge_ota.bin
@@ -203,7 +209,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: firmware-bundle
-          path: web/flasher/firmware
+          path: dist/firmware
+      - name: Bundle current & previous releases for WebFlasher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/build_pages_releases.py --out web/flasher/firmware --local-dir dist/firmware --limit 10
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

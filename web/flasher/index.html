@@ -56,7 +56,14 @@ button {
 }
 button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
 button.danger { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-fg); }
+button.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-fg); font-weight: 600; }
 button:disabled { opacity: .5; cursor: not-allowed; }
+.picker-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: .65rem; margin: .55rem 0;
+}
+.field { display: flex; flex-direction: column; gap: .22rem; font-size: .85rem; color: var(--muted); }
+.field select { width: 100%; }
 select, input[type="file"] {
   font: inherit; padding: .35rem .5rem; border-radius: .4rem;
   border: 1px solid var(--line); background: var(--card); color: var(--fg); max-width: 100%;
@@ -168,10 +175,21 @@ pre.log {
     <div class="step">
       <h3><span class="step-num">3</span> Write ZMK Combined Image (<code>combined.bin</code>) to <code>0x0</code></h3>
       <p class="help">The Bridge stages <code>combined.bin</code> (MCUboot + ZMK) at <code>0x80000</code>, verifies every byte via readback, and then copies it to <code>0x0</code> via a RAM trampoline and reboots into ZMK. Calibration &amp; BLE MAC (<code>0xFE000..0xFFFFF</code>) are never touched. <strong>Do NOT unplug USB during Commit!</strong></p>
-      <div id="manifest-install-row" class="row" hidden>
-        <label for="sel-install-fw">Release combined build:</label>
-        <select id="sel-install-fw"></select>
+      <div id="manifest-install-box" class="picker-grid" hidden>
+        <label class="field">Keyboard
+          <select id="sel-install-board"></select>
+        </label>
+        <label class="field">Layout
+          <select id="sel-install-layout"></select>
+        </label>
+        <label class="field">Connectivity
+          <select id="sel-install-conn"></select>
+        </label>
+        <label class="field">Release version
+          <select id="sel-install-ver"></select>
+        </label>
       </div>
+      <p id="install-selected-info" class="help" hidden></p>
       <div class="row">
         <label for="file-combined-fw">Or local <code>combined.bin</code>:</label>
         <input id="file-combined-fw" type="file" accept=".bin">
@@ -202,7 +220,7 @@ pre.log {
       <button id="btn-dfu-ble" type="button">Connect Bluetooth</button>
       <button id="btn-dfu-disc" type="button" hidden>Disconnect</button>
       <button id="btn-dfu-refresh" type="button" hidden>Refresh Slots</button>
-      <button id="btn-dfu-confirm" type="button" hidden>Confirm Running Image</button>
+      <button id="btn-dfu-confirm" type="button" class="ok" hidden>Confirm Running Image</button>
       <button id="btn-dfu-reset" type="button" hidden>Reset Keyboard</button>
     </div>
 
@@ -210,10 +228,21 @@ pre.log {
     <div id="dfu-slots" class="slots" hidden></div>
 
     <h3>Select Signed Firmware (<code>zmk.signed.bin</code>)</h3>
-    <div id="manifest-update-row" class="row" hidden>
-      <label for="sel-update-fw">Release build:</label>
-      <select id="sel-update-fw"></select>
+    <div id="manifest-update-box" class="picker-grid" hidden>
+      <label class="field">Keyboard
+        <select id="sel-update-board"></select>
+      </label>
+      <label class="field">Layout
+        <select id="sel-update-layout"></select>
+      </label>
+      <label class="field">Connectivity
+        <select id="sel-update-conn"></select>
+      </label>
+      <label class="field">Release version
+        <select id="sel-update-ver"></select>
+      </label>
     </div>
+    <p id="update-selected-info" class="help" hidden></p>
     <div class="row">
       <label for="file-update-fw">Or local file:</label>
       <input id="file-update-fw" type="file" accept=".bin">
@@ -592,11 +621,67 @@ pre.log {
     return Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join("");
   }
 
+  /* ---- Multi-release catalog & Board/Layout/Connectivity/Version resolver ---- */
+  function normalizeReleaseCatalog(raw) {
+    if (!raw || typeof raw !== "object") return { latest: "", releases: [] };
+    if (Array.isArray(raw.releases)) {
+      const rels = raw.releases.filter((r) => r && r.manifest && Array.isArray(r.manifest.builds) && r.manifest.builds.length);
+      return { latest: raw.latest || (rels[0] ? rels[0].version : ""), releases: rels };
+    }
+    if (Array.isArray(raw.builds) && raw.builds.length) {
+      const ver = raw.version || "latest";
+      return {
+        latest: ver,
+        releases: [{ version: ver, built_at: raw.built_at || "", path: "", manifest: raw }],
+      };
+    }
+    return { latest: "", releases: [] };
+  }
+
+  function layoutFamily(layout) {
+    const s = String(layout || "").toUpperCase();
+    if (s.includes("ANSI")) return "ANSI";
+    if (s.includes("ISO")) return "ISO";
+    return s;
+  }
+
+  function connLabel(rf24g) {
+    return rf24g ? "USB + BLE + 2.4G Dongle" : "USB + BLE";
+  }
+
+  function resolvePickerState(catalog, desired = {}) {
+    const rels = (catalog && catalog.releases) || [];
+    if (!rels.length) return null;
+    const release = rels.find((r) => r.version === desired.version) || rels[0];
+    const builds = release.manifest.builds || [];
+    const boards = [...new Set(builds.map((b) => b.board))];
+    const board = boards.includes(desired.board) ? desired.board : boards[0];
+    const byBoard = builds.filter((b) => b.board === board);
+    const layouts = [...new Set(byBoard.map((b) => b.layout))];
+    let layout = layouts.includes(desired.layout) ? desired.layout : null;
+    if (!layout && desired.layout) {
+      const fam = layoutFamily(desired.layout);
+      layout = layouts.find((l) => layoutFamily(l) === fam) || null;
+    }
+    if (!layout) layout = layouts[0];
+    const byLayout = byBoard.filter((b) => b.layout === layout);
+    const conns = [...new Set(byLayout.map((b) => !!b.rf24g))];
+    const rf24g = (typeof desired.rf24g === "boolean" && conns.includes(desired.rf24g)) ? desired.rf24g : conns[0];
+    const build = byLayout.find((b) => !!b.rf24g === rf24g) || byLayout[0];
+    return {
+      release,
+      versions: rels.map((r) => ({ version: r.version, built_at: r.built_at, isLatest: r.version === catalog.latest })),
+      boards, layouts, conns,
+      board, layout, rf24g, build,
+    };
+  }
+
   Object.assign(F, {
     USB_ZMK, HID_STOCK, HID_DONGLE_PID, BLE, SMP, FLASH, MCUBOOT_MAGIC, TLNK_MAGIC,
     crc16Xmodem, crc16Telink, cborEncode, cborDecode, smpFrame, smpParse,
     smpSerialEncode, SerialDecoder, BleDecoder,
     parseMcubootHeader, parseTelinkHeader, isClearedTlnk, repairStockBackup, normalizeRestoreImage, calcStagingLayout, buildOtaSegment, hexOf,
+    normalizeReleaseCatalog, layoutFamily, connLabel, resolvePickerState,
   });
 })();
 </script>
@@ -763,34 +848,106 @@ pre.log {
     return { sess, name: dev.name };
   }
 
-  /* ---- Manifest loader (same-origin ./firmware/manifest.json on GitHub Pages) ---- */
-  let manifest = null;
+  /* ---- Multi-release catalog loader (same-origin ./firmware/releases.json, fallback ./firmware/manifest.json) ---- */
+  let catalog = { latest: "", releases: [] };
+
+  function createFirmwarePicker(prefix, artifactKey) {
+    const els = {
+      box: $(`manifest-${prefix}-box`),
+      board: $(`sel-${prefix}-board`),
+      layout: $(`sel-${prefix}-layout`),
+      conn: $(`sel-${prefix}-conn`),
+      ver: $(`sel-${prefix}-ver`),
+      info: $(`${prefix}-selected-info`),
+    };
+    const state = { version: "", board: "", layout: "", rf24g: true, resolved: null };
+
+    function render() {
+      const res = F.resolvePickerState(catalog, state);
+      state.resolved = res;
+      if (!res) {
+        els.box.hidden = true;
+        els.info.hidden = true;
+        return;
+      }
+      state.version = res.release.version;
+      state.board = res.board;
+      state.layout = res.layout;
+      state.rf24g = res.rf24g;
+
+      els.board.replaceChildren(...res.boards.map((b) => Object.assign(document.createElement("option"), { value: b, textContent: b })));
+      els.board.value = res.board;
+
+      els.layout.replaceChildren(...res.layouts.map((l) => Object.assign(document.createElement("option"), { value: l, textContent: l })));
+      els.layout.value = res.layout;
+
+      els.conn.replaceChildren(...res.conns.map((c) => Object.assign(document.createElement("option"), { value: c ? "1" : "0", textContent: F.connLabel(c) })));
+      els.conn.value = res.rf24g ? "1" : "0";
+
+      els.ver.replaceChildren(...res.versions.map((v) => {
+        const dt = v.built_at ? ` (${v.built_at.slice(0, 10)})` : "";
+        const tag = v.isLatest ? " - latest" : "";
+        return Object.assign(document.createElement("option"), { value: v.version, textContent: `${v.version}${dt}${tag}` });
+      }));
+      els.ver.value = res.release.version;
+
+      els.box.hidden = false;
+      const art = res.build && res.build[artifactKey];
+      if (art) {
+        els.info.hidden = false;
+        els.info.textContent = `Selected: ${res.release.version} | ${art.file} (${art.size.toLocaleString()} B, SHA-256 verified)`;
+      } else {
+        els.info.hidden = true;
+      }
+      if (prefix === "install" && res.release.manifest.bridge && !localBridgeBin) {
+        $("bridge-fw-info").textContent = `Release ${res.release.version} bridge ready (${res.release.manifest.bridge.size} B)`;
+      }
+    }
+
+    els.board.addEventListener("change", () => { state.board = els.board.value; render(); updateButtons(); });
+    els.layout.addEventListener("change", () => { state.layout = els.layout.value; render(); updateButtons(); });
+    els.conn.addEventListener("change", () => { state.rf24g = els.conn.value === "1"; render(); updateButtons(); });
+    els.ver.addEventListener("change", () => { state.version = els.ver.value; render(); updateButtons(); });
+
+    return {
+      render,
+      getSelected() { return state.resolved; },
+    };
+  }
+
+  const installPicker = createFirmwarePicker("install", "combined");
+  const updatePicker = createFirmwarePicker("update", "signed");
+
   async function loadManifest() {
     try {
-      const res = await fetch("./firmware/manifest.json", { cache: "no-cache" });
-      if (!res.ok) return;
-      manifest = await res.json();
-      $("release-info").textContent = `Release ${manifest.version} (${manifest.built_at.slice(0, 10)})`;
-      const fmtLabel = (b) => b.label.replace(/\s*\+\s*2\.4\s*GHz\s*Dongle\b/i, " (USB + BLE + 2.4G Dongle)");
-      $("sel-update-fw").replaceChildren(
-        ...manifest.builds.map((b) => Object.assign(document.createElement("option"), { value: b.id, textContent: fmtLabel(b) }))
-      );
-      $("sel-install-fw").replaceChildren(
-        ...manifest.builds.map((b) => Object.assign(document.createElement("option"), { value: b.id, textContent: fmtLabel(b) }))
-      );
-      $("manifest-update-row").hidden = false;
-      $("manifest-install-row").hidden = false;
-      if (manifest.bridge) $("bridge-fw-info").textContent = `Release bridge ready (${manifest.bridge.size} B)`;
-      log(`Loaded release manifest ${manifest.version} (${manifest.builds.length} builds).`);
+      let raw = null;
+      const r1 = await fetch("./firmware/releases.json", { cache: "no-cache" });
+      if (r1.ok) {
+        raw = await r1.json();
+      } else {
+        const r2 = await fetch("./firmware/manifest.json", { cache: "no-cache" });
+        if (r2.ok) raw = await r2.json();
+      }
+      if (!raw) return;
+      catalog = F.normalizeReleaseCatalog(raw);
+      if (!catalog.releases.length) return;
+      const latestRel = catalog.releases[0];
+      const dt = latestRel.built_at ? ` (${latestRel.built_at.slice(0, 10)})` : "";
+      const multi = catalog.releases.length > 1 ? ` - ${catalog.releases.length} releases available` : "";
+      $("release-info").textContent = `Latest: ${latestRel.version}${dt}${multi}`;
+      installPicker.render();
+      updatePicker.render();
+      log(`Loaded firmware catalog: ${catalog.releases.map((r) => r.version).join(", ")}.`);
       updateButtons();
     } catch (e) {
-      log("No ./firmware/manifest.json found (local/offline mode: use local .bin files).");
+      log("No ./firmware/releases.json or manifest.json found (local/offline mode: use local .bin files).");
     }
   }
 
-  async function fetchVerified(meta) {
-    log(`Downloading ${meta.file} (${meta.size} B)...`);
-    const res = await fetch("./firmware/" + meta.file, { cache: "no-cache" });
+  async function fetchVerified(meta, basePath = "") {
+    const relUrl = "./firmware/" + (basePath || "") + meta.file;
+    log(`Downloading ${basePath || ""}${meta.file} (${meta.size} B)...`);
+    const res = await fetch(relUrl, { cache: "no-cache" });
     if (!res.ok) throw new Error(`HTTP ${res.status} downloading ${meta.file}`);
     const data = new Uint8Array(await res.arrayBuffer());
     const sha = F.hexOf(new Uint8Array(await crypto.subtle.digest("SHA-256", data)));
@@ -845,14 +1002,18 @@ pre.log {
   }
 
   function updateButtons() {
-    const hasUpdateFw = !!localUpdateBin || !!(manifest && manifest.builds.length);
+    const updSel = updatePicker.getSelected();
+    const insSel = installPicker.getSelected();
+    const hasUpdateFw = !!localUpdateBin || !!(updSel && updSel.build && updSel.build.signed);
+    const hasBridgeFw = !!localBridgeBin || !!(insSel && insSel.release.manifest.bridge);
+    const hasCombinedFw = !!localCombinedBin || !!(insSel && insSel.build && insSel.build.combined);
     $("btn-dfu-upload").disabled = !dfuSess || !hasUpdateFw;
     $("btn-dfu-disc").hidden = !dfuSess;
     $("btn-dfu-refresh").hidden = !dfuSess;
     $("btn-dfu-reset").hidden = !dfuSess;
-    $("btn-hid-flash").disabled = !hidDev || (!localBridgeBin && !(manifest && manifest.bridge));
+    $("btn-hid-flash").disabled = !hidDev || !hasBridgeFw;
     $("btn-br-backup").disabled = !brSess;
-    $("btn-br-flash").disabled = !brSess || !$("chk-backup-done").checked || (!localCombinedBin && !(manifest && manifest.builds.length));
+    $("btn-br-flash").disabled = !brSess || !$("chk-backup-done").checked || !hasCombinedFw;
     $("btn-br-disc").hidden = !brSess;
     $("btn-rst-backup").disabled = !rstSess;
     $("btn-rst-flash").disabled = !rstSess || !localRestoreBin;
@@ -927,7 +1088,8 @@ pre.log {
         alert("Safety block: Slot 0 is NOT confirmed! Confirm Slot 0 or reset to roll back before uploading a new image to Slot 1.");
         return;
       }
-      const data = localUpdateBin || await fetchVerified(manifest.builds.find((b) => b.id === $("sel-update-fw").value).signed);
+      const sel = updatePicker.getSelected();
+      const data = localUpdateBin || await fetchVerified(sel.build.signed, sel.release.path);
       const hdr = F.parseMcubootHeader(data);
       if (!hdr.ok) throw new Error(hdr.error);
       const sha = new Uint8Array(await crypto.subtle.digest("SHA-256", data.subarray(0, hdr.hashRangeEnd)));
@@ -955,7 +1117,7 @@ pre.log {
       log("Marked pending. Sending reset (MCUboot swap takes ~12 s)...");
       await dfuSess.request(F.SMP.WRITE, F.SMP.GROUP_OS, 5, {}, 5000);
       await dfuSess.close(); dfuSess = null; updateButtons();
-      log("Done! Reconnect after reboot to verify and Confirm.");
+      log("Done! Wait ~12 s for MCUboot swap & reboot, then click 'Connect USB (Console)' again. Release builds auto-confirm on clean boot; --test-image builds show a 'Confirm Running Image' button.");
     } catch (e) { log("DFU error: " + e.message); }
   });
 
@@ -1024,7 +1186,8 @@ pre.log {
       if (!hidDev || hidDev.productId === F.HID_DONGLE_PID) {
         throw new Error("Refused: cannot flash keyboard Bridge onto the 2.4 GHz USB dongle (320F:5088)!");
       }
-      const data = localBridgeBin || await fetchVerified(manifest.bridge);
+      const insSel = installPicker.getSelected();
+      const data = localBridgeBin || await fetchVerified(insSel.release.manifest.bridge, insSel.release.path);
       const info = F.parseTelinkHeader(data);
       if (!info.ok) throw new Error(info.error);
       if (data.length > 262144) throw new Error(`Bridge image too large (${data.length} B > 256 KB Bank 1 limit)!`);
@@ -1190,7 +1353,8 @@ pre.log {
   }).catch((e) => log("Backup error: " + e.message)));
   $("btn-br-flash").addEventListener("click", async () => {
     try {
-      const data = localCombinedBin || await fetchVerified(manifest.builds.find((b) => b.id === $("sel-install-fw").value).combined);
+      const insSel = installPicker.getSelected();
+      const data = localCombinedBin || await fetchVerified(insSel.build.combined, insSel.release.path);
       if (!confirm(`Write ZMK combined image (${data.length} B) to 0x0 and reboot? Do NOT unplug USB during commit!`)) return;
       await runFlashStageCommit(brSess, data, $("br-prog"), $("br-prog-txt"), $("br-prog-wrap"));
       await brSess.close(); brSess = null; updateButtons();

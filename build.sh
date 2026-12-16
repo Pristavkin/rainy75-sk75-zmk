@@ -22,8 +22,10 @@
 #   --test-image  risky test image: never confirms itself, so any reset or power
 #             cycle returns to the previous image (conf/test-image.conf). Flash with
 #             mcumgr image test, confirm a good one with mcumgr image confirm.
-# Environment: BUILD_DIR=<dir> puts the app build (and the combined/OTA images)
-#   there instead of build/.
+# Environment:
+#   BUILD_DIR=<dir>   puts the app build (and combined/OTA images) there instead of build/.
+#   FW_VERSION=X.Y.Z  sets CONFIG_MCUBOOT_IMGTOOL_SIGN_VERSION (auto-detected from an exact
+#                     vX.Y.Z git tag on HEAD when unset; otherwise falls back to conf/app.conf).
 
 set -e
 
@@ -353,9 +355,28 @@ if [ "$BUILD_MCUBOOT" -eq 1 ]; then
     fi
 fi
 
+# Optional MCUboot image version: FW_VERSION env var, or auto-detected from an
+# exact vX.Y.Z git tag on HEAD (falls back to conf/app.conf if unset/untagged).
+if [ -z "${FW_VERSION:-}" ] && command -v git >/dev/null 2>&1; then
+    _git_tag=$(git describe --tags --exact-match 2>/dev/null || true)
+    if [[ "$_git_tag" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+        FW_VERSION="${BASH_REMATCH[1]}"
+    fi
+fi
+FW_VERSION_ARG=()
+if [ -n "${FW_VERSION:-}" ]; then
+    if [[ "$FW_VERSION" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+        FW_VERSION="${BASH_REMATCH[1]}"
+        FW_VERSION_ARG=("-DCONFIG_MCUBOOT_IMGTOOL_SIGN_VERSION=\"${FW_VERSION}\"")
+    else
+        echo "Error: FW_VERSION='$FW_VERSION' must start with MAJOR.MINOR.PATCH (e.g. 0.4.3)." >&2
+        exit 1
+    fi
+fi
+
 # ── App build ──────────────────────────────────────────────────
 if [ "$BUILD_APP" -eq 1 ]; then
-    echo "=== Building ZMK app ($(echo "${BOARD_TARGET} ${LAYOUT}" | tr a-z A-Z)) ==="
+    echo "=== Building ZMK app ($(echo "${BOARD_TARGET} ${LAYOUT}" | tr a-z A-Z)${FW_VERSION:+, v${FW_VERSION}}) ==="
     DTS_CPP_ARG=()
     if [ -n "$DTS_DEFINES" ]; then
         # Zephyr CMake treats DTS_EXTRA_CPPFLAGS as a semicolon-separated list
@@ -369,6 +390,7 @@ if [ "$BUILD_APP" -eq 1 ]; then
         -DEXTRA_CONF_FILE="$APP_CONF" \
         -DEXTRA_DTC_OVERLAY_FILE="$(pwd)/zmk/boards/rainy75/rainy75.keymap;$(pwd)/conf/mcumgr.overlay;$(pwd)/conf/studio-usb.overlay" \
         "${DTS_CPP_ARG[@]}" \
+        "${FW_VERSION_ARG[@]}" \
         $EXTRA_CMAKE_FLAGS \
         $VERBOSE_CMAKE
 fi
