@@ -53,12 +53,12 @@ Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht fü
   - **Kompatibilitätshinweise (Repo-Stand TLSR9511 / B91, ZMK `27afcb11` / Zephyr `4.1.0`):**
     - **Haupt-Blocker (`openll` BLE-Controller):** Der Standard-BLE-Link-Layer (`zmk/drivers/bluetooth/openll/`) unterstützt aktuell **nur die Peripheral-Rolle** (bis zu 3–5 Peripheral-Links, kein Scanner / Initiator / `CONFIG_BT_CENTRAL`). Für `zmk-ble-mouse-host` müsste entweder `openll` um BLE-Central-Multi-Role erweitert werden oder der optionale proprietäre Telink-Blob (`--blob`, derzeit nur 1 Peripheral-Link, nicht mit `--rf24g` kombinierbar) auf Multi-Role geprüft werden.
     - **Speicher-Reserven:** Flash im 448-KB-MCUboot-Slot 0 bietet noch ca. ~108 KB Reserve (`~340 KB` belegt mit `--rf24g`). DLM-SRAM ist mit `openll` (3× 251-Octet-Queues) bereits zu ~104 KB von 128 KB belegt — bei `+1` BLE-Link und `CONFIG_ZMK_POINTING` wird voraussichtlich Buffer-/Queue-Tuning nötig.
-    - **Koexistenz mit `--rf24g`:** Da der B91 nur ein gemeinsames 2,4-GHz-Radio hat und `--rf24g` BLE bei aktivem Dongle-Output pausiert, wäre BLE-Maus-Passthrough primär im **USB- und BLE-Output-Modus** nutzbar (nicht parallel zu 2,4-GHz-Dongle-Output).
+    - **Build-Flag & Koexistenz mit `--rf24g`:** Als eigenes, opt-in Build-Flag **`--ble-mouse`** (bewusst **exklusiv zu `--rf24g`** in `build.sh`, da der B91 nur ein gemeinsames 2,4-GHz-Radio besitzt und `--rf24g` ohnehin exklusiv für den Dongle-Modus gedacht ist). Vorteil: Ohne `--rf24g` sind ~11 KB Flash zusätzlich frei und **`Fn+F4`** steht exakt wie beim 2,4-GHz-Dongle für die Maus zur Verfügung!
   - **Offene Arbeitspakete:**
     - [ ] Prüfen, ob der MCU/Zephyr-BLE-Stack im SK75-Port simultanen BLE-Central- und Peripheral-Betrieb (Multi-Role) unterstützt (insbesondere Erweiterbarkeit von `openll` vs. `--blob`) und ausreichend Flash/RAM bietet.
     - [ ] Modul `tadakado/zmk-ble-mouse-host` in `west.yml` einbinden und Kompatibilität mit dem gepinnten ZMK-Stand (`27afcb11` / Zephyr `4.1.0`) testen.
-    - [ ] Kconfig anpassen: `CONFIG_ZMK_POINTING=y` aktivieren sowie `CONFIG_BT_MAX_CONN` und `CONFIG_BT_MAX_PAIRED` jeweils um `+1` erhöhen.
-    - [ ] Keymap-Bindings für Pairing/Clearing der BLE-Maus (und ggf. Aktivieren/Deaktivieren) ergänzen.
+    - [ ] Optionales Build-Flag `--ble-mouse` in `build.sh` (gegenseitig exklusiv zu `--rf24g`), Kconfig anpassen: `CONFIG_ZMK_POINTING=y` aktivieren sowie `CONFIG_BT_MAX_CONN` und `CONFIG_BT_MAX_PAIRED` jeweils um `+1` erhöhen.
+    - [ ] Keymap-Bindings & LED-Feedback auf **`Fn+F4`**: z. B. halten ≥ 2 s startet BLE-Scan/Pairing-Modus zur Maus (LED auf `F4` blinkt z. B. cyan/violett während der Suche, dauerhaft bei verbundener Maus), Clearing/Toggle-Option ergänzen.
     - [ ] Funktionstest mit Logitech M720 (Bewegung, Klicks, Scrollrad, Profilwechsel zwischen Hosts, Wake-up aus Sleep).
   - **Bekannte Einschränkungen / Risiken (zur späteren Abwägung):**
     - Erhöhter Akkuverbrauch durch zusätzliche aktive BLE-Central-Verbindung und ~90–125 Hz Maus-Polling.
