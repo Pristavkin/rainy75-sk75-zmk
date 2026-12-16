@@ -4,16 +4,19 @@ Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht fü
 
 ---
 
-## Next Release (`v0.4.3`)
+## Next Release (`v0.5.0-testing` → `v0.5.0`)
 
 ### Bereits auf `sk75-iso-de` umgesetzt (wartet auf nächstes Release-Tag)
 - [x] **Automatische MCUboot-Image-Version (`FW_VERSION`):** `build.sh` und `release.yml` leiten `CONFIG_MCUBOOT_IMGTOOL_SIGN_VERSION` automatisch aus dem Git-Tag ab (statt fest `0.4.0` aus `conf/app.conf`), damit WebFlasher & Live Keyboard Settings die echte installierte Version anzeigen. (`cd8da9a`)
 - [x] **Board-agnostische Web-Tools:** Config-Seite als **„Live Keyboard Settings“**, klare Connectivity-Labels `(USB + BLE + 2.4G Dongle)` und 4-Dropdown Multi-Release-Picker (Keyboard / Layout / Connectivity / Release inkl. Vorversionen) im WebFlasher. (`1c16c11`, `f7cfdc9`, `cd8da9a`)
 
-### Noch umsetzen vor `v0.4.3`
+### Noch umsetzen vor `v0.5.0-testing`
+- [ ] **Automatische `-testing`-Pre-Releases (`--test-image` + manuelles Confirm im WebFlasher):**
+  - `.github/workflows/release.yml`: Erkennt Tags mit Suffix `-testing` / `-rc` / `-beta` / `-alpha` (z. B. `v0.5.0-testing`) automatisch → baut alle Varianten mit **`--test-image`** (kein Auto-Confirm!), markiert `manifest.json` mit `"test_image": true` und veröffentlicht als GitHub **Pre-release** (`--prerelease`). Erst das finale Tag (`v0.5.0`) baut wieder normale Auto-Confirm-Release-Images.
+  - `web/flasher/index.html`: Zeigt bei `test_image: true` ein klares gelbes Info-Banner an, dass das Image nach dem ~12 s MCUboot-Swap im WebFlasher per **„Confirm Running Image“** bestätigt werden muss (sonst automatischer Rollback zu Slot 0 bei Reset).
 - [ ] **OTA Bridge board-agnostisch benennen (`ZMK OTA Bridge`):**
   - `conf/ota-bridge.conf`: `CONFIG_ZMK_KEYBOARD_NAME="ZMK OTA Bridge"` (statt `"Rainy 75 Bridge"`).
-  - `web/flasher/index.html` & `docs/protocols.md`: Texte/Logs auf `ZMK OTA Bridge` aktualisieren (Hinweis: erst kurz vor dem `v0.4.3`-Release auf GitHub Pages deployen, damit der Hinweis zu `bridge_ota.bin` passt).
+  - `web/flasher/index.html` & `docs/protocols.md`: Texte/Logs auf `ZMK OTA Bridge` aktualisieren (Hinweis: erst kurz vor dem `v0.5.0-testing`-Release auf GitHub Pages deployen, damit der Hinweis zu `bridge_ota.bin` passt).
 - [ ] **WebFlasher Tab 3 — praxisnahe Backups statt reinem 1016-KB-Full-Dump:**
   - **ZMK Settings Backup & Restore (32 KB NVS, `0xF0000..0xF7FFF`):** Sichert & stellt ZMK-Studio-Keymaps, BLE-Pairings, 2,4-GHz-Pairing und Live-Keyboard-Settings in ~1–2 s direkt über `flash_mgmt` (Group 64) wieder her (mit anschließendem Reboot, ohne Bootloader/Firmware/Kalibrierung anzufassen).
   - **ZMK Combined Backup & Restore (MCUboot + aktives Slot 0, ~400 KB ≤ 504 KB):** Statt eines 1016-KB-Gesamtdumps direkt ein sofort wieder einspielbares `combined.bin` dumpen (funktioniert sowohl im WebFlasher Schritt 3 / Tab 3 als auch für SWS-Recovery).
@@ -45,7 +48,6 @@ Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht fü
   - [ ] Rainy 75 Pro ISO-DE + 2,4 GHz Dongle (`--rainy75 --iso --rf24g`)
   - [ ] Womier SK75 ANSI (`--sk75 --ansi` / `--rf24g`)
 - [ ] **Optionales NKRO unter Windows (Upstream [PR #61](https://github.com/scholzri/rainy75-zmk/pull/61)):** Falls Compact NKRO (`>6` Tasten gleichzeitig) angeboten werden soll, Patch `0010-zmk-b91-usb-nkro-short-packet.patch` übernehmen (verhindert Windows Code 10 bei 96-Byte-Deskriptor).
-- [ ] **WebFlasher / Testing UX:** Optionaler Hinweis oder Support für `--test-image`-Builds zum risikolosen Ausprobieren vor `Confirm Running Image`.
 - [ ] **Live Keyboard Settings (mcumgr Group 67):** Ggf. weitere optionale 2,4-GHz-Aktionen (z. B. Pairing-Trigger / Pair-Reset).
 - [ ] **BLE-Maus-Host / KVM-Passthrough (z. B. Logitech M720 über ZMK-Profile umschalten):**
   - **Ziel:** Eine externe BLE-Maus (Zielgerät: Logitech M720 Triathlon) direkt per Bluetooth mit der Womier SK75 koppeln (ZMK agiert als BLE HID Host / HOGP-Client). Eingehende Maus-HID-Reports werden über das ZMK-Pointing-Subsystem an das aktuell gewählte USB- oder BLE-Profil (`&bt BT_SEL`) weitergeleitet, sodass Tastatur und Maus gemeinsam zwischen PCs umgeschaltet werden.
