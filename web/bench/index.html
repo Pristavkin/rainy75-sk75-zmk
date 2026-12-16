@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ZMK Latency Benchmark (USB vs 2.4 GHz vs BLE)</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6f8; --fg: #1a1c20; --muted: #555d6b; --card: #ffffff; --line: #d8dce2;
+  --accent: #1f56d1; --accent-fg: #ffffff;
+  --ok-bg: #e3f5ea; --ok-fg: #11582f;
+  --warn-bg: #fff3d1; --warn-fg: #5f4300;
+  --code-bg: #eef1f6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14161a; --fg: #e6e8ec; --muted: #a3aab6; --card: #1d2026; --line: #343943;
+    --accent: #7ea4ff; --accent-fg: #0b1222;
+    --ok-bg: #143222; --ok-fg: #9ce8bc;
+    --warn-bg: #3a2e0e; --warn-fg: #ffd98c;
+    --code-bg: #111318;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header.bar {
+  position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
+  gap: .5rem 1rem; padding: .7rem 1.2rem; background: var(--card); border-bottom: 1px solid var(--line);
+}
+header h1 { margin: 0 auto 0 0; font-size: 1.08rem; }
+nav.links a { color: var(--accent); text-decoration: none; font-size: .9rem; margin-left: .8rem; }
+main { max-width: 58rem; margin: 0 auto; padding: 1rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: .65rem; padding: 1rem 1.2rem; margin-bottom: 1rem; }
+h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+p.help { color: var(--muted); font-size: .88rem; margin: .3rem 0 .7rem; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .5rem 0; }
+button, select {
+  font: inherit; padding: .42rem .85rem; border-radius: .45rem;
+  border: 1px solid var(--line); background: var(--card); color: var(--fg);
+}
+button { cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.banner { padding: .6rem .9rem; border-radius: .45rem; margin: .6rem 0; font-size: .9rem; }
+.banner.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.banner.warn { background: var(--warn-bg); color: var(--warn-fg); }
+progress { width: 100%; height: 1.05rem; accent-color: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; margin-top: .5rem; }
+th, td { text-align: right; padding: .45rem .6rem; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 600; }
+pre.log {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: .5rem;
+  padding: .65rem; max-height: 11rem; overflow: auto; font: 12.5px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre-wrap; margin: .4rem 0 0;
+}
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>ZMK Latency Benchmark</h1>
+  <nav class="links">
+    <a href="../">Tools</a>
+    <a href="../flasher/">WebFlasher</a>
+    <a href="../config/">Live Settings</a>
+    <a href="../console/">Serial Monitor</a>
+  </nav>
+</header>
+
+<main>
+  <div id="api-warn" class="banner warn" hidden>Web Serial is not supported in this browser. Use Chrome or Edge on desktop.</div>
+
+  <section class="card">
+    <h2>How It Works</h2>
+    <p class="help">
+      Keep USB-C plugged in (for the Web Serial trigger) and switch your keyboard's active HID output between
+      <strong>USB</strong>, <strong>2.4 GHz Dongle</strong> (<code>Fn+F4</code>), and <strong>BLE</strong> (<code>Fn+F1..F3</code>).
+      Each sample triggers a synthetic <code>F24</code> keypress via mcumgr Group 67 (<code>cmd 5</code>) with random jitter (25-55 ms),
+      measures the host <code>keydown</code> arrival time on the same PC clock, and subtracts the calibrated USB-Serial one-way latency (<code>RTT_serial / 2</code>).
+      Keep this browser tab focused during the run! For sub-millisecond Windows Raw Input precision without browser timer coarsening, use <code>reverse/tools/bench_latency.py</code>.
+    </p>
+    <div class="row">
+      <button id="btn-conn" type="button" class="primary">Connect USB (Console)</button>
+      <button id="btn-disc" type="button" hidden>Disconnect</button>
+      <label>Samples:
+        <select id="sel-samples">
+          <option value="50">50</option>
+          <option value="100" selected>100</option>
+          <option value="200">200</option>
+        </select>
+      </label>
+      <button id="btn-run" type="button" class="primary" disabled>Run Benchmark</button>
+      <button id="btn-stop" type="button" hidden>Stop</button>
+      <button id="btn-csv" type="button" disabled>Export CSV</button>
+      <button id="btn-clear" type="button">Clear Results</button>
+    </div>
+    <div id="status" class="banner ok" hidden></div>
+    <div id="prog-wrap" hidden>
+      <progress id="prog" max="100" value="0"></progress>
+      <p id="prog-txt" class="help"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Results &amp; Transport Comparison</h2>
+    <div id="delta-box" class="banner ok" hidden></div>
+    <table>
+      <thead>
+        <tr>
+          <th>Transport</th>
+          <th>N</th>
+          <th>Serial RTT/2</th>
+          <th>Min (ms)</th>
+          <th>Median (ms)</th>
+          <th>P95 (ms)</th>
+          <th>P99 (ms)</th>
+          <th>Jitter (SD)</th>
+        </tr>
+      </thead>
+      <tbody id="tbl-body">
+        <tr><td colspan="8" style="text-align:center;color:var(--muted)">No benchmark runs yet.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Activity Log</h2>
+    <pre id="log" class="log"></pre>
+  </section>
+</main>
+
+<script data-core id="bench-core">
+"use strict";
+(() => {
+  const B = (globalThis.BenchCore = globalThis.BenchCore || {});
+  const utf8 = new TextEncoder();
+  const utf8In = new TextDecoder("utf-8", { fatal: true });
+  const USB_ZMK = { usbVendorId: 0x1d50, usbProductId: 0x615e };
+  const SMP = { READ: 0, WRITE: 2, HDR: 8, GROUP_CFG: 67, CMD_INFO: 0, CMD_BENCH_TAP: 5 };
+
+  function crc16Xmodem(data) {
+    let crc = 0;
+    for (let i = 0; i < data.length; i++) {
+      crc ^= data[i] << 8;
+      for (let b = 0; b < 8; b++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+    return crc;
+  }
+
+  function cborHead(out, major, n) {
+    const m = major << 5;
+    if (n < 24) out.push(m | n);
+    else if (n < 0x100) out.push(m | 24, n);
+    else if (n < 0x10000) out.push(m | 25, n >> 8, n & 255);
+    else out.push(m | 26, n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255);
+  }
+
+  function cborEncode(v) {
+    const out = [];
+    const item = (x) => {
+      if (x === false) out.push(0xf4);
+      else if (x === true) out.push(0xf5);
+      else if (x === null) out.push(0xf6);
+      else if (typeof x === "number") cborHead(out, x >= 0 ? 0 : 1, x >= 0 ? x : -1 - x);
+      else if (typeof x === "string") { const b = utf8.encode(x); cborHead(out, 3, b.length); for (const c of b) out.push(c); }
+      else if (typeof x === "object") { const ks = Object.keys(x); cborHead(out, 5, ks.length); for (const k of ks) { item(k); item(x[k]); } }
+    };
+    item(v);
+    return new Uint8Array(out);
+  }
+
+  function cborDecode(buf) {
+    let p = 0;
+    const len = (ai) => {
+      if (ai < 24) return ai;
+      if (ai === 24) return buf[p++];
+      if (ai === 25) { const v = (buf[p] << 8) | buf[p + 1]; p += 2; return v; }
+      if (ai === 26) { const v = ((buf[p] << 24) | (buf[p + 1] << 16) | (buf[p + 2] << 8) | buf[p + 3]) >>> 0; p += 4; return v; }
+      throw new Error("bad cbor");
+    };
+    const read = () => {
+      const b = buf[p++]; const maj = b >> 5; const ai = b & 31;
+      if (maj === 0) return len(ai);
+      if (maj === 1) return -1 - len(ai);
+      if (maj === 2) { const n = len(ai); const s = buf.slice(p, p + n); p += n; return s; }
+      if (maj === 3) { const n = len(ai); const s = utf8In.decode(buf.subarray(p, p + n)); p += n; return s; }
+      if (maj === 4) {
+        const a = [];
+        if (ai === 31) { while (buf[p] !== 0xff) a.push(read()); p++; }
+        else { const n = len(ai); for (let i = 0; i < n; i++) a.push(read()); }
+        return a;
+      }
+      if (maj === 5) {
+        const o = {};
+        if (ai === 31) { while (buf[p] !== 0xff) { const k = read(); o[k] = read(); } p++; }
+        else { const n = len(ai); for (let i = 0; i < n; i++) { const k = read(); o[k] = read(); } }
+        return o;
+      }
+      if (b === 0xf4) return false;
+      if (b === 0xf5) return true;
+      if (b === 0xf6) return null;
+      throw new Error("cbor simple " + b);
+    };
+    return read();
+  }
+
+  function smpFrame(op, group, cmd, seq, body) {
+    const pay = cborEncode(body || {});
+    const out = new Uint8Array(SMP.HDR + pay.length);
+    out[0] = op; out[2] = pay.length >> 8; out[3] = pay.length & 0xff;
+    out[4] = group >> 8; out[5] = group & 0xff; out[6] = seq & 0xff; out[7] = cmd & 0xff;
+    out.set(pay, SMP.HDR);
+    return out;
+  }
+
+  function smpParse(frame) {
+    return {
+      op: frame[0],
+      group: (frame[4] << 8) | frame[5],
+      seq: frame[6],
+      cmd: frame[7],
+      body: frame.length > SMP.HDR ? cborDecode(frame.subarray(SMP.HDR)) : {},
+    };
+  }
+
+  function b64Encode(u8) { let s = ""; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
+  function b64Decode(s) { const bin = atob(s); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; }
+
+  function smpSerialEncode(frame) {
+    const inner = new Uint8Array(2 + frame.length + 2);
+    inner[0] = frame.length >> 8; inner[1] = frame.length & 0xff;
+    inner.set(frame, 2);
+    const crc = crc16Xmodem(frame);
+    inner[2 + frame.length] = crc >> 8; inner[3 + frame.length] = crc & 0xff;
+    const b64 = b64Encode(inner);
+    const lines = [];
+    for (let i = 0; i < b64.length; i += 120) {
+      const pre = i === 0 ? "\x06\x09" : "\x04\x14";
+      lines.push(utf8.encode(pre + b64.slice(i, i + 120) + "\n"));
+    }
+    return lines;
+  }
+
+  class SerialDecoder {
+    constructor() { this.line = []; this.b64 = ""; this.active = false; }
+    push(bytes) {
+      const frames = [];
+      for (const b of bytes) {
+        if (b === 0x0a) {
+          const f = this._finish(this.line);
+          if (f) frames.push(f);
+          this.line = [];
+        } else if (b !== 0x0d) this.line.push(b);
+      }
+      return frames;
+    }
+    _finish(arr) {
+      if (arr.length < 2) return null;
+      const a = arr[0], b = arr[1];
+      const text = String.fromCharCode(...arr.slice(2));
+      if (a === 0x06 && b === 0x09) { this.b64 = text; this.active = true; }
+      else if (a === 0x04 && b === 0x14 && this.active) { this.b64 += text; }
+      else return null;
+      try {
+        const raw = b64Decode(this.b64);
+        if (raw.length < 4) return null;
+        const len = (raw[0] << 8) | raw[1];
+        if (raw.length < 2 + len + 2) return null;
+        const pkt = raw.subarray(2, 2 + len);
+        const want = (raw[2 + len] << 8) | raw[3 + len];
+        this.active = false; this.b64 = "";
+        return crc16Xmodem(pkt) === want ? pkt : null;
+      } catch (e) { return null; }
+    }
+  }
+
+  function percentile(sorted, p) {
+    if (!sorted.length) return 0;
+    const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+    return sorted[idx];
+  }
+
+  function computeStats(samples) {
+    if (!samples || !samples.length) return null;
+    const s = [...samples].sort((a, b) => a - b);
+    const n = s.length;
+    const mean = s.reduce((a, b) => a + b, 0) / n;
+    const variance = s.reduce((acc, x) => acc + (x - mean) * (x - mean), 0) / n;
+    return {
+      n,
+      min: s[0],
+      median: n % 2 ? s[(n - 1) >> 1] : (s[(n >> 1) - 1] + s[n >> 1]) / 2,
+      mean,
+      p95: percentile(s, 95),
+      p99: percentile(s, 99),
+      max: s[n - 1],
+      sd: Math.sqrt(variance),
+    };
+  }
+
+  Object.assign(B, { USB_ZMK, SMP, crc16Xmodem, cborEncode, cborDecode, smpFrame, smpParse, smpSerialEncode, SerialDecoder, computeStats });
+})();
+</script>
+
+<script id="bench-ui">
+"use strict";
+(() => {
+  const B = globalThis.BenchCore;
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  if (!("serial" in navigator)) $("api-warn").hidden = false;
+
+  function log(msg) {
+    const ts = new Date().toTimeString().slice(0, 8);
+    const el = $("log");
+    el.textContent += `[${ts}] ${msg}\n`;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  let sess = null;
+  let running = false;
+  let stopReq = false;
+  const results = new Map(); /* transport -> { stats, serialHalfRtt, raw } */
+
+  async function openSerialSmp() {
+    const port = await navigator.serial.requestPort({ filters: [B.USB_ZMK] });
+    await port.open({ baudRate: 115200 });
+    await port.setSignals({ dataTerminalReady: true, requestToSend: false }).catch(() => {});
+    const dec = new B.SerialDecoder();
+    const writer = port.writable.getWriter();
+    const reader = port.readable.getReader();
+    let open = true, seq = 0, waiting = null;
+    const api = {
+      async request(op, group, cmd, body = {}, timeoutMs = 2500) {
+        const s = seq; seq = (seq + 1) & 0xff;
+        const frame = B.smpFrame(op, group, cmd, s, body);
+        let timer;
+        const p = new Promise((resolve, reject) => {
+          waiting = { group, cmd, seq: s, resolve, reject };
+          timer = setTimeout(() => { if (waiting && waiting.seq === s) waiting = null; reject(new Error("SMP timeout")); }, timeoutMs);
+        });
+        try {
+          for (const line of B.smpSerialEncode(frame)) await writer.write(line);
+          return await p;
+        } finally { clearTimeout(timer); }
+      },
+      async close() {
+        open = false;
+        if (waiting) { waiting.reject(new Error("Disconnected")); waiting = null; }
+        try { await reader.cancel(); } catch (e) {}
+        try { reader.releaseLock(); } catch (e) {}
+        try { writer.releaseLock(); } catch (e) {}
+        try { await port.close(); } catch (e) {}
+      },
+    };
+    (async () => {
+      try {
+        while (open) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+          for (const f of dec.push(value)) {
+            if (!waiting) continue;
+            try {
+              const p = B.smpParse(f);
+              if (p.group === waiting.group && p.cmd === waiting.cmd && p.seq === waiting.seq) {
+                const w = waiting; waiting = null; w.resolve(p.body);
+              }
+            } catch (e) {}
+          }
+        }
+      } catch (e) {}
+    })();
+    try {
+      await api.request(B.SMP.READ, B.SMP.GROUP_CFG, B.SMP.CMD_INFO, {}, 2500);
+      return api;
+    } catch (e) {
+      await api.close();
+      throw new Error("Port did not answer Group 67 (if you picked the ZMK Studio port, choose the other COM port).");
+    }
+  }
+
+  function renderTable() {
+    const tbody = $("tbl-body");
+    if (!results.size) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted)">No benchmark runs yet.</td></tr>';
+      $("delta-box").hidden = true;
+      $("btn-csv").disabled = true;
+      return;
+    }
+    $("btn-csv").disabled = false;
+    const fmt = (x) => x.toFixed(2);
+    tbody.replaceChildren(...Array.from(results.entries()).map(([tr, r]) => {
+      const row = document.createElement("tr");
+      row.innerHTML = `<td><strong>${tr.toUpperCase()}</strong></td><td>${r.stats.n}</td><td>${fmt(r.serialHalfRtt)} ms</td>` +
+        `<td>${fmt(r.stats.min)}</td><td><strong>${fmt(r.stats.median)}</strong></td><td>${fmt(r.stats.p95)}</td>` +
+        `<td>${fmt(r.stats.p99)}</td><td>${fmt(r.stats.sd)}</td>`;
+      return row;
+    }));
+    const usb = results.get("usb");
+    const parts = [];
+    if (usb && results.get("2.4g")) {
+      const rf = results.get("2.4g");
+      parts.push(`2.4 GHz - USB: median ${(rf.stats.median - usb.stats.median >= 0 ? "+" : "")}${(rf.stats.median - usb.stats.median).toFixed(2)} ms (P95 ${(rf.stats.p95 - usb.stats.p95 >= 0 ? "+" : "")}${(rf.stats.p95 - usb.stats.p95).toFixed(2)} ms)`);
+    }
+    if (usb && results.get("ble")) {
+      const ble = results.get("ble");
+      parts.push(`BLE - USB: median ${(ble.stats.median - usb.stats.median >= 0 ? "+" : "")}${(ble.stats.median - usb.stats.median).toFixed(2)} ms (P95 ${(ble.stats.p95 - usb.stats.p95 >= 0 ? "+" : "")}${(ble.stats.p95 - usb.stats.p95).toFixed(2)} ms)`);
+    }
+    if (parts.length) {
+      $("delta-box").hidden = false;
+      $("delta-box").textContent = "Relative to USB: " + parts.join("  |  ");
+    } else {
+      $("delta-box").hidden = true;
+    }
+  }
+
+  function waitForF24(timeoutMs = 500) {
+    return new Promise((resolve) => {
+      let timer;
+      const onKey = (e) => {
+        if (e.code !== "F24" && e.key !== "F24") return;
+        e.preventDefault();
+        clearTimeout(timer);
+        window.removeEventListener("keydown", onKey, true);
+        resolve(performance.now());
+      };
+      window.addEventListener("keydown", onKey, true);
+      timer = setTimeout(() => {
+        window.removeEventListener("keydown", onKey, true);
+        resolve(null);
+      }, timeoutMs);
+    });
+  }
+
+  $("btn-conn").addEventListener("click", async () => {
+    try {
+      if (sess) await sess.close();
+      sess = await openSerialSmp();
+      $("btn-conn").hidden = true;
+      $("btn-disc").hidden = false;
+      $("btn-run").disabled = false;
+      $("status").hidden = false;
+      $("status").textContent = "Connected to ZMK Console (Group 67 ready).";
+      log("Connected to ZMK Console over USB.");
+    } catch (e) { log("Connect error: " + e.message); }
+  });
+
+  $("btn-disc").addEventListener("click", async () => {
+    stopReq = true;
+    if (sess) await sess.close();
+    sess = null;
+    $("btn-conn").hidden = false;
+    $("btn-disc").hidden = true;
+    $("btn-run").disabled = true;
+    $("status").hidden = true;
+    log("Disconnected.");
+  });
+
+  $("btn-stop").addEventListener("click", () => { stopReq = true; });
+  $("btn-clear").addEventListener("click", () => { results.clear(); renderTable(); });
+
+  $("btn-run").addEventListener("click", async () => {
+    if (!sess || running) return;
+    running = true; stopReq = false;
+    $("btn-run").disabled = true;
+    $("btn-stop").hidden = false;
+    $("prog-wrap").hidden = false;
+    const totalN = parseInt($("sel-samples").value, 10) || 100;
+
+    try {
+      /* 1. Calibrate USB-Serial RTT / 2 */
+      log("Calibrating USB-Serial one-way latency (15 pings)...");
+      const rtts = [];
+      for (let i = 0; i < 15; i++) {
+        const t0 = performance.now();
+        await sess.request(B.SMP.READ, B.SMP.GROUP_CFG, B.SMP.CMD_INFO, {}, 2000);
+        rtts.push(performance.now() - t0);
+      }
+      const rttStats = B.computeStats(rtts);
+      const serialHalfRtt = rttStats.median / 2;
+      log(`Calibrated USB-Serial RTT median = ${rttStats.median.toFixed(2)} ms -> one-way = ${serialHalfRtt.toFixed(2)} ms.`);
+
+      /* 2. Run N synthetic F24 keypress samples with random jitter */
+      const samples = [];
+      let transport = "unknown";
+      let missed = 0;
+      for (let i = 0; i < totalN && !stopReq; i++) {
+        await sleep(25 + Math.random() * 30);
+        const keyPromise = waitForF24(600);
+        const t0 = performance.now();
+        const resp = await sess.request(B.SMP.WRITE, B.SMP.GROUP_CFG, B.SMP.CMD_BENCH_TAP, { kc: 0x73 }, 2000);
+        if (resp.rc) throw new Error("Firmware rejected bench_tap (rc=" + resp.rc + ") — update to v0.5.0-testing+.");
+        if (resp.tr) transport = String(resp.tr);
+        const tKey = await keyPromise;
+        if (tKey === null) {
+          missed++;
+        } else {
+          samples.push(Math.max(0, (tKey - t0) - serialHalfRtt));
+        }
+        const pct = Math.round(((i + 1) * 100) / totalN);
+        $("prog").value = pct;
+        $("prog-txt").textContent = `${transport.toUpperCase()}: ${i + 1}/${totalN} (${samples.length} ok, ${missed} missed)`;
+      }
+      if (samples.length) {
+        const stats = B.computeStats(samples);
+        results.set(transport, { stats, serialHalfRtt, raw: samples });
+        renderTable();
+        log(`${transport.toUpperCase()} done: n=${stats.n}, median=${stats.median.toFixed(2)} ms, P95=${stats.p95.toFixed(2)} ms, SD=${stats.sd.toFixed(2)} ms (${missed} missed).`);
+      } else {
+        log(`No F24 keydown events received (${missed} missed). Make sure this tab is focused and the keyboard's active HID transport is connected to this PC!`);
+      }
+    } catch (e) {
+      log("Benchmark error: " + e.message);
+    } finally {
+      running = false;
+      $("btn-run").disabled = !sess;
+      $("btn-stop").hidden = true;
+    }
+  });
+
+  $("btn-csv").addEventListener("click", () => {
+    const lines = ["transport,sample_idx,latency_ms,serial_half_rtt_ms"];
+    for (const [tr, r] of results.entries()) {
+      r.raw.forEach((v, i) => lines.push(`${tr},${i},${v.toFixed(3)},${r.serialHalfRtt.toFixed(3)}`));
+    }
+    const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "zmk-latency-bench.csv" });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+})();
+</script>
+</body>
+</html>

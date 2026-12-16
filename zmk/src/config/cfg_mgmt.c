@@ -27,6 +27,13 @@
 #include <zcbor_decode.h>
 #include <zcbor_encode.h>
 #include <mgmt/mcumgr/util/zcbor_bulk.h>
+#include <dt-bindings/zmk/hid_usage.h>
+#include <dt-bindings/zmk/hid_usage_pages.h>
+#include <zmk/endpoints.h>
+#include <zmk/events/keycode_state_changed.h>
+#ifdef CONFIG_RAINY75_RF_24G
+#include "rf_24g/zmk_24g.h"
+#endif
 
 #include "cfg_registry.h"
 #include "cfg_store.h"
@@ -40,6 +47,11 @@ LOG_MODULE_REGISTER(cfg_mgmt, LOG_LEVEL_INF);
 #define CFG_MGMT_ID_GET 2
 #define CFG_MGMT_ID_SET 3
 #define CFG_MGMT_ID_RESET 4
+#define CFG_MGMT_ID_BENCH_TAP 5
+
+#define CFG_BENCH_KC_MIN 0x68u /* F13 */
+#define CFG_BENCH_KC_MAX 0x73u /* F24 */
+#define CFG_BENCH_HOLD_MS 8u
 
 #define CFG_PROTO_VERSION 1
 #define CFG_PAGE_BUDGET 360
@@ -459,12 +471,71 @@ static int cfg_mgmt_reset(struct smp_streamer *ctxt) {
     return ok ? MGMT_ERR_EOK : MGMT_ERR_EMSGSIZE;
 }
 
+static uint32_t bench_active_kc;
+
+static void bench_release_work_handler(struct k_work *work) {
+    ARG_UNUSED(work);
+    uint32_t kc = bench_active_kc;
+
+    if (kc != 0u) {
+        bench_active_kc = 0u;
+        (void)raise_zmk_keycode_state_changed_from_encoded(
+            ZMK_HID_USAGE(HID_USAGE_KEY, kc), false, k_uptime_get());
+    }
+}
+
+static K_WORK_DELAYABLE_DEFINE(bench_release_work, bench_release_work_handler);
+
+static const char *bench_transport_name(void) {
+#ifdef CONFIG_RAINY75_RF_24G
+    if (rf24g_is_enabled()) {
+        return "2.4g";
+    }
+#endif
+    return zmk_endpoint_get_selected().transport == ZMK_TRANSPORT_BLE ? "ble" : "usb";
+}
+
+/* 5 write bench_tap {kc?: 0x68..0x73 (F13..F24, default F24)} -> {rc, tr}
+ * Injects a synthetic F13..F24 keypress through ZMK's active HID transport
+ * (USB / 2.4 GHz / BLE) for host-side latency benchmarking. */
+static int cfg_mgmt_bench_tap(struct smp_streamer *ctxt) {
+    zcbor_state_t *zse = ctxt->writer->zs;
+    zcbor_state_t *zsd = ctxt->reader->zs;
+    uint32_t kc = CFG_BENCH_KC_MAX; /* F24 */
+    size_t decoded;
+    struct zcbor_map_decode_key_val map[] = {
+        ZCBOR_MAP_DECODE_KEY_DECODER("kc", zcbor_uint32_decode, &kc),
+    };
+
+    if (zcbor_map_decode_bulk(zsd, map, ARRAY_SIZE(map), &decoded) != 0) {
+        return MGMT_ERR_EINVAL;
+    }
+    if (kc < CFG_BENCH_KC_MIN || kc > CFG_BENCH_KC_MAX) {
+        return MGMT_ERR_EINVAL;
+    }
+    if (bench_active_kc != 0u) {
+        k_work_cancel_delayable(&bench_release_work);
+        (void)raise_zmk_keycode_state_changed_from_encoded(
+            ZMK_HID_USAGE(HID_USAGE_KEY, bench_active_kc), false, k_uptime_get());
+    }
+    bench_active_kc = kc;
+    (void)raise_zmk_keycode_state_changed_from_encoded(
+        ZMK_HID_USAGE(HID_USAGE_KEY, kc), true, k_uptime_get());
+    k_work_reschedule(&bench_release_work, K_MSEC(CFG_BENCH_HOLD_MS));
+
+    const char *tr = bench_transport_name();
+    bool ok = zcbor_tstr_put_lit(zse, "rc") && zcbor_int32_put(zse, 0) &&
+              zcbor_tstr_put_lit(zse, "tr") && put_str(zse, tr);
+    return ok ? MGMT_ERR_EOK : MGMT_ERR_EMSGSIZE;
+}
+
 static const struct mgmt_handler cfg_mgmt_handlers[] = {
     [CFG_MGMT_ID_INFO] = {.mh_read = cfg_mgmt_info, .mh_write = NULL},
     [CFG_MGMT_ID_LIST] = {.mh_read = cfg_mgmt_list, .mh_write = NULL},
     [CFG_MGMT_ID_GET] = {.mh_read = cfg_mgmt_get, .mh_write = NULL},
     [CFG_MGMT_ID_SET] = {.mh_read = NULL, .mh_write = cfg_mgmt_set},
     [CFG_MGMT_ID_RESET] = {.mh_read = NULL, .mh_write = cfg_mgmt_reset},
+    [CFG_MGMT_ID_BENCH_TAP] = {.mh_read = NULL, .mh_write = cfg_mgmt_bench_tap},
 };
 
 static struct mgmt_group cfg_mgmt_group = {
