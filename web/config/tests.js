@@ -1292,7 +1292,7 @@
     const r = await C.probeSerial(new FakePort(C, null, { failOpen: true }), 200);
     t.eq([r.ok, r.reason, r.error.message], [false, "open", "Failed to open serial port."]);
     t.ok(/Close ZMK Studio/.test(C.portBusyText(r.error)));
-    t.ok(/While ZMK Studio is connected over USB, its port is busy: choose the other Rainy 75 port\./.test(C.portBusyText(r.error)));
+    t.ok(/While ZMK Studio is connected over USB, its port is busy: choose the other keyboard port\./.test(C.portBusyText(r.error)));
   });
 
   test("usb: a firmware without group 67 still is the console", async (C) => {
