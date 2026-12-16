@@ -116,5 +116,15 @@ const legacyCat = F.normalizeReleaseCatalog(sampleCatalog.releases[0].manifest);
 check("Catalog normalizes legacy single manifest.json fallback",
   legacyCat.releases.length === 1 && legacyCat.releases[0].path === "" && F.connLabel(true) === "USB + BLE + 2.4G Dongle" && F.connLabel(false) === "USB + BLE");
 
+// 7. Pre-release test_image detection
+const testCat = F.normalizeReleaseCatalog({
+  version: "v0.5.0-testing",
+  test_image: true,
+  builds: [{ id: "sk75-iso-rf24g", board: "Womier SK75", layout: "ISO-DE (82-key)", rf24g: true, signed: { file: "a.bin", size: 100 } }],
+});
+const pt = F.resolvePickerState(testCat, {});
+check("Picker exposes testImage=true for pre-release manifests and false for stable",
+  pt && pt.testImage === true && pt.versions[0].testImage === true && p1.testImage === false);
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;

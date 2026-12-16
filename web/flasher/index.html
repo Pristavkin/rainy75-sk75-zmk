@@ -190,6 +190,9 @@ pre.log {
         </label>
       </div>
       <p id="install-selected-info" class="help" hidden></p>
+      <div id="install-test-banner" class="banner warn" hidden>
+        <strong>Pre-release Test Image (<code>--test-image</code>):</strong> This release was built without auto-confirm for safe hardware testing. When updating via Tab 2, click <strong>Confirm Running Image</strong> after the ~12 s MCUboot swap &amp; reboot (otherwise any reset rolls back to Slot 0).
+      </div>
       <div class="row">
         <label for="file-combined-fw">Or local <code>combined.bin</code>:</label>
         <input id="file-combined-fw" type="file" accept=".bin">
@@ -243,6 +246,9 @@ pre.log {
       </label>
     </div>
     <p id="update-selected-info" class="help" hidden></p>
+    <div id="update-test-banner" class="banner warn" hidden>
+      <strong>Pre-release Test Image (<code>--test-image</code>):</strong> This build does <strong>not</strong> auto-confirm! After the ~12 s MCUboot swap &amp; reboot, reconnect here and click <strong>Confirm Running Image</strong> to keep it permanently (otherwise the next reset automatically rolls back to Slot 0).
+    </div>
     <div class="row">
       <label for="file-update-fw">Or local file:</label>
       <input id="file-update-fw" type="file" accept=".bin">
@@ -668,9 +674,16 @@ pre.log {
     const conns = [...new Set(byLayout.map((b) => !!b.rf24g))];
     const rf24g = (typeof desired.rf24g === "boolean" && conns.includes(desired.rf24g)) ? desired.rf24g : conns[0];
     const build = byLayout.find((b) => !!b.rf24g === rf24g) || byLayout[0];
+    const testImage = !!(release.manifest && release.manifest.test_image);
     return {
       release,
-      versions: rels.map((r) => ({ version: r.version, built_at: r.built_at, isLatest: r.version === catalog.latest })),
+      testImage,
+      versions: rels.map((r) => ({
+        version: r.version,
+        built_at: r.built_at,
+        isLatest: r.version === catalog.latest,
+        testImage: !!(r.manifest && r.manifest.test_image),
+      })),
       boards, layouts, conns,
       board, layout, rf24g, build,
     };
@@ -859,6 +872,7 @@ pre.log {
       conn: $(`sel-${prefix}-conn`),
       ver: $(`sel-${prefix}-ver`),
       info: $(`${prefix}-selected-info`),
+      testBanner: $(`${prefix}-test-banner`),
     };
     const state = { version: "", board: "", layout: "", rf24g: true, resolved: null };
 
@@ -868,6 +882,7 @@ pre.log {
       if (!res) {
         els.box.hidden = true;
         els.info.hidden = true;
+        if (els.testBanner) els.testBanner.hidden = true;
         return;
       }
       state.version = res.release.version;
@@ -886,12 +901,14 @@ pre.log {
 
       els.ver.replaceChildren(...res.versions.map((v) => {
         const dt = v.built_at ? ` (${v.built_at.slice(0, 10)})` : "";
+        const testTag = v.testImage ? " [test-image]" : "";
         const tag = v.isLatest ? " - latest" : "";
-        return Object.assign(document.createElement("option"), { value: v.version, textContent: `${v.version}${dt}${tag}` });
+        return Object.assign(document.createElement("option"), { value: v.version, textContent: `${v.version}${dt}${testTag}${tag}` });
       }));
       els.ver.value = res.release.version;
 
       els.box.hidden = false;
+      if (els.testBanner) els.testBanner.hidden = !res.testImage;
       const art = res.build && res.build[artifactKey];
       if (art) {
         els.info.hidden = false;

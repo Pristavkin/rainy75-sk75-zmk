@@ -90,14 +90,19 @@ jobs:
             export FW_VERSION="${BASH_REMATCH[1]}"
             echo "Using MCUboot image version FW_VERSION=$FW_VERSION (from $RELEASE_TAG)"
           fi
+          EXTRA_BUILD_FLAGS=()
+          if [[ "${RELEASE_TAG,,}" =~ -(testing|rc|beta|alpha)([.-]|$) ]]; then
+            EXTRA_BUILD_FLAGS+=(--test-image)
+            echo "Pre-release tag ($RELEASE_TAG): enabling --test-image (manual confirm required)"
+          fi
           mkdir -p dist/firmware
           cp build-mcuboot/zephyr/zephyr.bin dist/firmware/mcuboot.bin
           cp build-bridge/bridge_ota.bin dist/firmware/bridge_ota.bin
 
           build_variant() {
             local id="$1"; shift
-            echo "=== Building $id ($*) ==="
-            BUILD_DIR="build-${id}" ./build.sh -p -c "$@"
+            echo "=== Building $id ($* ${EXTRA_BUILD_FLAGS[*]}) ==="
+            BUILD_DIR="build-${id}" ./build.sh -p -c "$@" "${EXTRA_BUILD_FLAGS[@]}"
             cp "build-${id}/zephyr/zmk.signed.bin" "dist/firmware/${id}-zmk.signed.bin"
             cp "build-${id}/combined.bin" "dist/firmware/${id}-combined.bin"
             rm -rf "build-${id}"
@@ -117,9 +122,11 @@ jobs:
           RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
         run: |
           python3 - <<'PYEOF'
-          import datetime, hashlib, json, os
+          import datetime, hashlib, json, os, re
 
           fw_dir = "dist/firmware"
+          release_tag = os.environ.get("RELEASE_TAG", "")
+          is_test_image = bool(re.search(r"-(testing|rc|beta|alpha)([.-]|$)", release_tag, re.IGNORECASE))
           def meta(fname):
               path = os.path.join(fw_dir, fname)
               data = open(path, "rb").read()
@@ -141,9 +148,10 @@ jobs:
           ]
 
           manifest = {
-              "version": os.environ.get("RELEASE_TAG") or os.environ.get("GITHUB_SHA", "")[:8],
+              "version": release_tag or os.environ.get("GITHUB_SHA", "")[:8],
               "commit": os.environ.get("GITHUB_SHA", ""),
               "built_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "test_image": is_test_image,
               "bridge": meta("bridge_ota.bin"),
               "mcuboot": meta("mcuboot.bin"),
               "builds": [
@@ -179,12 +187,17 @@ jobs:
         run: |
           cp web/config/index.html dist/rainy75-config.html
           cp web/flasher/index.html dist/tlsr9511-webflasher.html
+          RELEASE_FLAGS=()
+          if [[ "${TAG,,}" =~ -(testing|rc|beta|alpha)([.-]|$) ]]; then
+            RELEASE_FLAGS+=(--prerelease)
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/firmware/* dist/rainy75-config.html dist/tlsr9511-webflasher.html --clobber
           else
             gh release create "$TAG" dist/firmware/* dist/rainy75-config.html dist/tlsr9511-webflasher.html \
               --target "$GITHUB_SHA" \
               --title "TLSR9511 ZMK $TAG" \
+              "${RELEASE_FLAGS[@]}" \
               --generate-notes
           fi
 
