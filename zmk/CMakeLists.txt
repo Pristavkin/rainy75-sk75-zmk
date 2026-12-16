@@ -54,7 +54,9 @@ endif()
 
 if(CONFIG_RAINY75_CONFIG)
   zephyr_library_named(rainy75_config)
-  zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src)
+  zephyr_library_include_directories(
+    ${APPLICATION_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
   zephyr_library_sources(
     src/config/cfg_registry.c
     src/config/cfg_codec.c
