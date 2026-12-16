@@ -159,7 +159,7 @@ pre.log {
 
     <div class="step">
       <h3><span class="step-num">2</span> Connect Bridge &amp; Save Stock Backup (Strongly Recommended!)</h3>
-      <p class="help">After Step 1 reboots, the keyboard appears as <strong>Rainy 75 Bridge</strong> (USB <code>1d50:615e</code>). Connect via Web Serial (probes <code>flash_mgmt</code> Group 64 directly) and download a restorable Stock firmware backup (reads the exact <code>TLNK</code> image size from <code>0x0</code>, typically ~160-256 KB, or 256 KB Bank 0) before overwriting flash <code>0x0</code>. Keep this file safe — it lets you restore Stock anytime.</p>
+      <p class="help">After Step 1 reboots, the keyboard appears as <strong>ZMK OTA Bridge</strong> (USB <code>1d50:615e</code>). Connect via Web Serial (probes <code>flash_mgmt</code> Group 64 directly) and download a restorable Stock firmware backup (reads the exact <code>TLNK</code> image size from <code>0x0</code>, typically ~160-256 KB, or 256 KB Bank 0) before overwriting flash <code>0x0</code>. Keep this file safe — it lets you restore Stock anytime.</p>
       <div class="row">
         <button id="btn-br-connect" type="button" class="primary">Connect Bridge (Web Serial)</button>
         <button id="btn-br-backup" type="button" class="primary" disabled>Download Stock Backup (Restorable)</button>
@@ -1239,9 +1239,9 @@ pre.log {
       const endResp = await hidSendAndWait(hidDev, endPkt, 10000);
       if (endResp && endResp.length >= 6 && endResp[0] === 0x02 && endResp[1] === 0x03 && endResp[4] === 0xff) {
         if (endResp[5] !== 0) throw new Error(`Stock OTA End FAILED: error code 0x${endResp[5].toString(16)}`);
-        log(`OTA Bridge SUCCESS (${((performance.now() - t0) / 1000).toFixed(1)} s)! Keyboard is rebooting into Rainy 75 Bridge (USB 1d50:615e). Proceed to Step 2.`);
+        log(`OTA Bridge SUCCESS (${((performance.now() - t0) / 1000).toFixed(1)} s)! Keyboard is rebooting into ZMK OTA Bridge (USB 1d50:615e). Proceed to Step 2.`);
       } else {
-        log("OTA End sent (keyboard rebooting into Rainy 75 Bridge, USB 1d50:615e). Proceed to Step 2.");
+        log("OTA End sent (keyboard rebooting into ZMK OTA Bridge, USB 1d50:615e). Proceed to Step 2.");
       }
     } catch (e) { log("WebHID OTA error: " + e.message); }
   });

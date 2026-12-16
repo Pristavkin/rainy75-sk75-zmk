@@ -93,7 +93,7 @@ Complete path from stock Evision firmware to ZMK, no SWS hardware required:
 1. **Stock firmware** (VID 320F:5055) running on keyboard
 2. `python3 reverse/tools/prepare_ota.py build-bridge/combined.bin` → creates aligned OTA image
 3. `python3 reverse/tools/ota_flasher.py build-bridge/combined_ota.bin` → OTA flash (~24s)
-4. Keyboard reboots as "Rainy 75 Bridge" (VID 1D50:615E) with USB CDC ACM + mcumgr
+4. Keyboard reboots as "ZMK OTA Bridge" (VID 1D50:615E) with USB CDC ACM + mcumgr
 5. `mcumgr image upload build/zephyr/zmk.signed.bin` → uploads full ZMK app (~82s)
 6. `mcumgr image test <hash>` → marks for swap
 7. `mcumgr reset` → MCUboot swaps images, keyboard boots as "Rainy 75 Pro"
