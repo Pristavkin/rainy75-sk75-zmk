@@ -4,6 +4,60 @@ Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht fü
 
 ---
 
+## OpenThread 1.3 & Home Assistant Integration (`--openthread`, Testing)
+
+### Bereits stabil umgesetzt & auf Hardware verifiziert (`v15` All-in-One)
+- [x] **All-in-One-Firmware auf TLSR9511 (1 MB Flash / 128 KB RAM):** USB HID + **alle 3 BLE-Profile (`openll`, `BT_MAX_CONN=4`, `BT_MAX_PAIRED=5`)** + **1000-Hz 2,4-GHz-Dongle (`--rf24g`)** + **OpenThread 1.3 (`--openthread`)** + ZMK Studio (COM 7) + Live Settings + Serial Monitor + alle 12 RGB-Effekte inkl. Heatmap (`ROM 95,75 %`, `RAM 99,71 %`).
+- [x] **Harte Slot- & RAM-Größenregel (`build.sh` + CI):** Jedes App-Image wird hart gegen das MCUboot-`swap-using-move`-Limit (`<= 450 560 B` / `440 KB`, Combined `<= 504 KB`) und das Linker-RAM-Limit (`<= 128 KB`) geprüft — nur nachweislich passende Varianten werden als Build angeboten.
+- [x] **3-Wege-Radio-Handover ohne Laufzeit-DMA-Rekonfiguration:** `BLE` (`Fn+F1..F3`) ↔ `2,4-GHz-Dongle` (`Fn+F4`) ↔ `OpenThread` (`Fn+^`), gemeinsamer RF-IRQ-15-Dispatcher & boot-time `openll`-RX-DMA-Ring, inkl. `Fn+Home`-USB-Wechsel auch aus `USB_DC_SUSPEND`.
+- [x] **Thread-Status-LED auf `^` (Pos 15):** Blinkend Cyan beim Verbinden, dauerhaft Cyan als `child`, unterdrückt falsches BLE-Blinken & Effect-Blanking.
+- [x] **Tasten-Events & ZMK Studio:** `Fn + 1..12` = Matter/Thread-Buttons 1..12 (`short_release` / `long_release` / `initial_press`), volle Studio-Metadaten + Fix für ZMK-Studio-UART-TX-Deadlock (`0010-zmk-studio-break-out-of-UART-TX-loop-when-FIFO-is-fu.patch`).
+- [x] **Native, modell-agnostische Home-Assistant-Integration (`ha-integration/custom_components/zmk_thread/`):** Echtes HA-Gerät (`ZMK OpenThread Keyboard`) ohne MQTT (Direct IPv6 UDP `45541` inkl. `wpan0` oder via Add-on), native `EventEntity`-Buttons, Sensoren & klickbare Geräte-Auslöser.
+
+### Offenes Optimierungspotenzial & nächste Ausbaustufen (Thread / Matter)
+- [ ] **Schnellerer Thread-Reconnect / Join (statt mehrere Sekunden Wartezeit beim Umschalten):**
+  - **Motivation:** Beim Wechsel in den Thread-Modus (`Fn+^`) dauert der MLE-Attach an den Parent-Router aktuell mehrere Sekunden (~4–5 s), bis die ersten Tastendrücke durchkommen.
+  - **Ziel:** Eine speicherfreundliche Möglichkeit untersuchen (innerhalb des 128-KB-RAM- & 448-KB-Flash-Budgets), den Rejoin deutlich zu beschleunigen — z. B. Child-Update / schnellen Parent-Restore statt Cold-Attach, verkürzte MLE-Attach-Backoffs, leichtgewichtiges Radio-Time-Slicing (`BLE` + SED-Data-Poll) oder sofortiges Zwischenpuffern eines gedrückten Thread-Buttons bis `attached=1`.
+- [ ] **Echtes Sleepy End Device (`mRxOnWhenIdle = false`) aktivieren:**
+  - **Motivation:** Aktuell bleibt der 802.15.4-Empfänger im Leerlauf dauerhaft aktiv (~25–30 RX-IRQs/s auf Kanal 25), was die USB-Latenz im Benchmark um ca. `+1,30 ms` im Median erhöht (`3,65 ms` mit Thread vs. `2,35 ms` ohne Thread; P95/SD bleiben stabil) und unnötig Akku zieht.
+  - **Ziel:** `otLinkModeConfig.mRxOnWhenIdle = false` sauber setzen, damit `ieee802154_b91` das Radio zwischen den 2-s-Data-Polls abschaltet → **0 Leerlauf-RX-IRQs**, USB-Latenz wieder bei **~2,35 ms** und deutlich längere Akkulaufzeit (ausgehende Tastendrücke bleiben `< 5 ms`, nur eingehende Pakete warten bis zu 1 Poll-Periode).
+- [ ] **Persistenter Ziel-IPv6-Host (`dst`) & Auto-Start-Option:** Optionales Speichern von `g_dst_ip` und einer `thread.auto_start`-Einstellung im NVS (für externe Border Router bzw. automatischen Thread-Start nach Boot/Deep-Sleep).
+- [ ] **Batteriestand (%) per Thread an Home Assistant melden:** Periodisches Senden des SK75-Akkustands als Matter Power Source (`0x002F`) Frame → eigene `sensor.*_battery`-Entität am HA-Gerät.
+- [ ] **2-Wege-RGB-Steuerung über Thread (`light.*_rgb` in HA):** Eingehende UDP-Frames auf der Tastatur empfangen (Ein/Aus, Helligkeit, Farbe/Effekt für Benachrichtigungen aus Home Assistant).
+- [ ] **Alltagstauglicher Release-Build (ohne `--test-image`, mit Deep Sleep):** Prüfen, wie sich Deep-Sleep-Wakeup + Thread-Reconnect verhalten (10-s-`OT radio:`-Log bereits auf `LOG_DBG` herabgestuft).
+- [ ] **Langfristig — Natives Matter 1.3 Commissioning (QR-Code / PASE / CASE / IM):** Evaluieren, wie sich ein minimaler Matter-1.3-Stack über Thread ggf. als eigene Build-Variante realisieren lässt.
+
+---
+
+## Generelle Optimierungen analysieren in ZMK-Firmware (Open BLE + Open 2.4 GHz Dongle, Womier SK75)
+
+### 1. Flash-Optimierung
+- [ ] Speicherverbrauch mit `west build -t rom_report` und `riscv64-zephyr-elf-nm --size-sort` (analog `arm-none-eabi-nm --size-sort`) analysieren
+- [ ] Logging, Konsole & Debug komplett deaktivieren (`CONFIG_LOG=n`, `CONFIG_ZMK_USB_LOGGING=n`, `CONFIG_PRINTK=n`, `CONFIG_CONSOLE=n`, `CONFIG_ASSERT=n`, `CONFIG_BOOT_BANNER=n`)
+- [ ] Größen- und Linker-Optimierungen aktivieren (`CONFIG_SIZE_OPTIMIZATIONS=y`, `CONFIG_LTO=y`)
+- [ ] Ungenutzte Subsysteme/Features entfernen (`CONFIG_ZMK_STUDIO=n`, `CONFIG_ZMK_MOUSE=n`, `CONFIG_ZMK_POINTING=n`, `CONFIG_ZMK_DISPLAY=n`, `CONFIG_ZMK_RGB_UNDERGLOW=n`, `CONFIG_USB_CDC_ACM=n`, nicht benötigte BLE-GATT-Services)
+- [ ] Schlanke C-Library (`CONFIG_MINIMAL_LIBC=y` bzw. minimales Picolibc ohne Float-`printf`) testen
+
+### 2. RAM-Optimierung
+- [ ] RAM-Belegung mit `west build -t ram_report` analysieren
+- [ ] BLE-Limits auf realen Bedarf reduzieren (`CONFIG_BT_MAX_CONN`, `CONFIG_BT_MAX_PAIRED`, RX/TX-Buffer und MTU-Größen)
+- [ ] Thread-Stacks, Workqueues und Heap (`CONFIG_MAIN_STACK_SIZE`, `CONFIG_SYSTEM_WORKQUEUE_STACK_SIZE`, `CONFIG_HEAP_MEM_POOL_SIZE`) nach Messung auf sichere Minimalwerte kürzen *(Hinweis: B91-`CONFIG_STACK_SENTINEL` beachten)*
+- [ ] Ungenutzte Event-Queues, Treiber-Instanzen und Puffer im 2.4-GHz-/Matrix-Treiber reduzieren
+
+### 3. Reaktionszeit nach Deep Sleep verbessern
+- [ ] `CONFIG_ZMK_IDLE_SLEEP_TIMEOUT` stark erhöhen (z. B. `7200000` ms) oder `CONFIG_ZMK_SLEEP=n` testen, damit die Tastatur im schnellen Idle-Sleep (RAM-Retention) bleibt; dabei Ruhestrom prüfen
+- [ ] `CONFIG_ZMK_IDLE_TIMEOUT` sinnvoll konfigurieren (z. B. `30000` ms)
+- [ ] Kaltstart-Verzögerungen eliminieren (USB-CDC/Logging aus, Bootloader-Wartezeit prüfen, unnötige Peripherie-Initialisierung beim Boot vermeiden)
+- [ ] Wakeup-Pufferung und schnellen Reconnect im 2.4-GHz-Treiber sowie Fast-Advertising im BLE-Stack prüfen, damit der erste Tastendruck nicht verloren geht
+
+### 4. Generelle Code- & Treiber-Optimierungen
+- [ ] Devicetree und Kconfig von ungenutzten Peripherie-Treibern (UART, I2C, SPI, ADC, ungenutzte GPIOs) bereinigen und Pins stromsparend konfigurieren
+- [ ] Open-2.4-GHz- und Open-BLE-Treiber auf blockierende Delays, unnötige Polling-Loops und redundante Codepfade prüfen
+- [ ] `kscan`-Matrix-Scan (Interrupt-basiert im Idle) und Debounce-Zeiten (`CONFIG_ZMK_KSCAN_DEBOUNCE_*`) auf minimale Latenz abstimmen
+- [ ] Flash-Schreibzugriffe über `CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE` bündeln, um NVS/LittleFS klein und Bootzeiten kurz zu halten
+
+---
+
 ## Released in `v0.5.0`
 
 ### Umgesetzt auf `sk75-iso-de` (`v0.5.0`)

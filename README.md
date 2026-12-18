@@ -1,11 +1,12 @@
-# Womier SK75 ISO-DE & Rainy 75 Pro — Open ZMK Firmware (2.4 GHz + BLE + USB + WebFlasher)
+# Womier SK75 ISO-DE & Rainy 75 Pro — Open ZMK Firmware (2.4 GHz + BLE + USB + OpenThread + WebFlasher)
 
 Open-source **[ZMK](https://zmk.dev) firmware** for Telink TLSR9511 (B91, RISC-V) keyboards —
 extended from **[`scholzri/rainy75-zmk`](https://github.com/scholzri/rainy75-zmk)** with:
 - **Womier SK75** board target (`--sk75 --iso` / `--sk75 --ansi`, 82/81 keys & LEDs; `--sk75-iso` alias)
 - **Clean-room 2.4 GHz Evision USB dongle** support (`--rf24g`, 1000 Hz, zero proprietary blobs, live `Fn+F4` pairing — available for both Rainy 75 Pro and Womier SK75, ISO & ANSI)
-- **ZMK Studio UX** enhancements (`RGB & Battery`, `Profile 1..3`, `2.4GHz Output`, 4 configurable layers)
-- **Browser Web Tools** ([Hub](https://jfiedelak.github.io/rainy75-sk75-zmk/)): **WebFlasher** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/)) · **Live Keyboard Settings** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/config/)) · **ZMK Serial Monitor** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/console/)) · **Latency Benchmark** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/bench/))
+- **OpenThread 1.3 + Home Assistant Smart-Home Integration (`--openthread`, Testing):** Turn your mechanical keyboard into a native **12-button Thread smart-home multi-switch** inside Home Assistant — **no MQTT, no cloud**, alongside USB, all 3 BLE profiles, 2.4 GHz dongle, ZMK Studio & all 12 RGB effects!
+- **ZMK Studio UX** enhancements (`RGB & Battery`, `Profile 1..3`, `2.4GHz Output`, `Matter/Thread Switch`, 4 configurable layers)
+- **Browser Web Tools** ([Hub](https://jfiedelak.github.io/rainy75-sk75-zmk/)): **WebFlasher** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/)) · **Live Keyboard Settings** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/config/)) · **ZMK Serial Monitor** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/console/)) · **Latency Benchmark** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/bench/)) · **Thread Provisioning** ([launch](https://jfiedelak.github.io/rainy75-sk75-zmk/thread/))
 - **Automated GitHub Actions Releases** with prebuilt firmware images & SHA-256 `manifest.json` ([Releases](https://github.com/jfiedelak/rainy75-sk75-zmk/releases))
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
@@ -33,6 +34,7 @@ Use **Chrome or Edge** on desktop (Web Serial / WebHID / Web Bluetooth):
 - **Live Keyboard Settings:** [https://jfiedelak.github.io/rainy75-sk75-zmk/config/](https://jfiedelak.github.io/rainy75-sk75-zmk/config/) — Live RGB effects, idle/deep-sleep timers, Win/Mac OS key, 2.4 GHz mode / RSSI / TX power & live battery voltage / BLE link status.
 - **ZMK Serial Monitor:** [https://jfiedelak.github.io/rainy75-sk75-zmk/console/](https://jfiedelak.github.io/rainy75-sk75-zmk/console/) — Live Web Serial debug console (115 200 baud) with timestamps, log-level colors, search/filter, SMP-frame filtering & `.log` export.
 - **Latency Benchmark:** [https://jfiedelak.github.io/rainy75-sk75-zmk/bench/](https://jfiedelak.github.io/rainy75-sk75-zmk/bench/) — Automated USB vs. 2.4 GHz vs. BLE HID latency comparison using synthetic `F24` triggers (`Group 67 cmd 5`) & calibrated `RTT_serial / 2` (plus `reverse/tools/bench_latency.py` for Windows `WM_INPUT` sub-ms precision).
+- **Thread Provisioning (Testing):** [https://jfiedelak.github.io/rainy75-sk75-zmk/thread/](https://jfiedelak.github.io/rainy75-sk75-zmk/thread/) — Provision your Home Assistant Thread Active Dataset TLV over USB (`mcumgr Group 68`), monitor live `child` attach status, and send test smart-home button events.
 - **Keymap Editor:** [https://zmk.studio](https://zmk.studio) — Live keymap editing over USB or Bluetooth (unlock with `Fn+ESC`).
 
 ### WebFlasher (Multi-Release Picker & MCUboot Slot 1 Safe Flow)
@@ -61,6 +63,30 @@ Live-measured on Womier SK75 ISO-DE (`v0.5.0-testing`, 100 samples each): **USB*
 
 ---
 
+## Smart-Home Integration: OpenThread 1.3 Multi-Switch for Home Assistant (Testing)
+
+> **Who wouldn't want their mechanical keyboard integrated as a multi-multi-multi-switch in their Home Assistant Thread smart home?**
+
+With the optional **`--openthread`** All-in-One firmware (`USB + 3× BLE + 2.4 GHz Dongle + OpenThread 1.3 + ZMK Studio + all 12 RGB effects`), your keyboard joins your existing **Home Assistant Thread network** directly over the B91's built-in IEEE 802.15.4 radio — **no MQTT broker, no cloud, and no extra USB dongle required**:
+
+- **Native Home Assistant Device (`ZMK OpenThread Keyboard`):** Model-agnostic custom integration ([`ha-integration/custom_components/zmk_thread/`](ha-integration/)) exposing **1 to 12 configurable button `event` entities** (`short_release`, `long_release`, `initial_press`), diagnostic sensors (`last_action`, `thread_ipv6`), and clickable **Device Triggers** right inside the Home Assistant Automation UI.
+- **12 Smart-Home Buttons out of the box (fully remappable in ZMK Studio):**
+  - **`Fn + ^`** (key left of `1`): Toggle Thread radio ON/OFF (key LED blinks **cyan** while joining, glows steady **cyan** when attached as `child`).
+  - **`Fn + 1` … `Fn + =`** (`1..12`): Trigger Thread Switch Buttons 1–12 (`< 600 ms` = short press, `≥ 600 ms` = long press → up to **24 distinct smart-home actions** on a single row!).
+  - **`Fn + Home`** cycles `USB → 2.4 GHz → BLE → USB` (typing over USB works concurrently while Thread stays attached!); **`Fn + F1..F3`** select BLE profiles 1–3; **`Fn + F4`** switches to 2.4 GHz dongle.
+- **Safety-First (`--test-image` + Strict Slot/RAM Size Rule):** Every `--openthread` release build is strictly verified against the MCUboot `swap-using-move` ceiling (`≤ 440 KB` signed / `≤ 504 KB` combined) and `128 KB` DLM RAM limit (only variants that fit are offered), and is always built with `--test-image` so you must click **"Confirm Running Image"** in the WebFlasher after testing (otherwise any reset rolls back safely to Slot 0).
+
+### Quick Setup (Home Assistant)
+
+1. **Flash `--openthread` Testing Firmware:** Open the **[WebFlasher](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/)**, select **`USB + BLE + 2.4G + Thread (Testing)`** under *Connectivity*, upload to Slot 1, reboot, and confirm after testing.
+2. **Install the Custom Integration:** Copy [`ha-integration/custom_components/zmk_thread/`](ha-integration/custom_components/zmk_thread/) to `/config/custom_components/zmk_thread/` on your Home Assistant host, restart Home Assistant, and add **`ZMK OpenThread Keyboard`** under **`Settings → Devices & Services → + Add Integration`** (choose *Direct Thread UDP* — no add-on needed!).
+3. **Provision Your Thread Dataset over USB:** Copy the **Active dataset TLVs** hex string from Home Assistant (`Settings → Devices & Services → Thread → Configure → (i)`), paste it into the **[Thread Provisioning Web Tool](https://jfiedelak.github.io/rainy75-sk75-zmk/thread/)**, and click **Save Dataset to Keyboard & Join Thread**.
+4. **Automate Anything:** Create a Home Assistant automation with **Device Trigger → `ZMK OpenThread Keyboard` → Button 1 short/long press** (lights, scenes, blinds, media, …).
+
+Full setup guide & troubleshooting: **[`ha-integration/README.md`](ha-integration/README.md)** *(screenshots & demo video coming soon)*.
+
+---
+
 ## Highlights
 
 - **Tri-Mode Connectivity (100 % Open Source, Zero Blobs):**
@@ -78,6 +104,7 @@ Live-measured on Womier SK75 ISO-DE (`v0.5.0-testing`, 100 samples each): **USB*
 
 | Target | Build Flags | CI Build | Hardware Tested in This Fork |
 |---|---|---|---|
+| **Womier SK75 ISO-DE + 2.4 GHz + OpenThread (Testing)** | `--sk75 --iso --rf24g --openthread --test-image` | ✅ | ✅ **Verified** (USB, 3× BLE, 2.4 GHz, Thread 1.3 SED child attach, 12 HA buttons, ZMK Studio, all 12 RGB effects) |
 | **Womier SK75 ISO-DE + 2.4 GHz** | `--sk75 --iso --rf24g` | ✅ | ✅ **Verified** (USB, BLE, 2.4 GHz dongle, RGB, Deep Sleep, ZMK Studio, Web Config, WebFlasher) |
 | **Womier SK75 ISO-DE (USB + BLE)** | `--sk75 --iso` | ✅ | ⚠️ Untested without `--rf24g` (same board/LED map) |
 | **Womier SK75 ANSI + 2.4 GHz** | `--sk75 --ansi --rf24g` | ✅ | ❌ **Not hardware-tested yet** |
@@ -141,15 +168,19 @@ zmk/                  # Zephyr module: board def, B91 drivers, rainy_rgb, rf_24g
   boards/rainy75/     # Shared TLSR9511 board DTS, keymap (ISO/ANSI/SK75), defconfig
   drivers/            # Open BLE controller, USB, WS2812 SPI LED strip, battery ADC, watchdog
   src/rf_24g/         # Clean-room Evision 2.4 GHz 1000 Hz dongle driver (--rf24g)
+  src/openthread/     # Experimental OpenThread 1.3 SED + Matter Switch events (--openthread)
   src/rainy_rgb/      # Custom per-key WS2812 lighting engine & overlays
   src/config/         # Runtime settings over mcumgr group 67
-conf/                 # Build overlays (app, sk75, rf24g, openll, mcuboot, ota-bridge, test-image)
+conf/                 # Build overlays (app, sk75, rf24g, openthread, openll, mcuboot, ota-bridge, test-image)
 patches/              # Small Zephyr / ZMK / MCUboot patches applied by build.sh
+ha-integration/       # Native, model-agnostic Home Assistant custom integration (custom_components/zmk_thread)
+ha-bridge/            # Optional standalone/add-on IPv6 UDP -> HA event bridge (for remote border routers)
 web/                  # Self-contained GitHub Pages tools:
   flasher/            #   TLSR9511 WebFlasher (WebHID OTA + Group 64 + MCUboot DFU + .exe extractor/patcher)
   config/             #   Live Keyboard Settings (Web Serial + Web Bluetooth)
   console/            #   ZMK Serial Monitor (Web Serial debug console)
   bench/              #   Latency Benchmark (USB vs. 2.4 GHz vs. BLE)
+  thread/             #   OpenThread Dataset Provisioning & Switch Test Tool (Group 68)
 .github/workflows/    # Automated CI firmware matrix, Releases & GitHub Pages deployment
 docs/                 # Reverse-engineering writeups, hardware docs & images
 reverse/tools/        # Python CLI tools (rainy75_dfu.py, rainy75_cfg.py, ota_flasher.py, ...)
@@ -167,6 +198,7 @@ build.sh              # Build MCUboot + app + combined + OTA + bridge
   - **[Zephyr RTOS](https://github.com/zephyrproject-rtos/zephyr)** — **Apache-2.0 License**
   - **[MCUboot](https://github.com/mcu-tools/mcuboot)** — **Apache-2.0 License**
   - **[`hal_telink`](https://github.com/telink-semi/hal_telink)** — **Apache-2.0 License**
+  - **[OpenThread](https://github.com/openthread/openthread)** — **BSD-3-Clause License** (fetched via `west`, only linked in `--openthread` builds)
 - **No Proprietary Blobs Included:** The default & CI-released firmware images use the open-source BLE controller and clean-room 2.4 GHz driver — **zero proprietary binaries** are included or redistributed. The optional proprietary Telink BLE blob (`--blob`) is never shipped in releases (see [NOTICE](NOTICE)).
 
 *Independent, unofficial community project — not affiliated with, endorsed by, or supported by Womier, Wobkey, Telink Semiconductor, or Evision. All trademarks belong to their respective owners.*
