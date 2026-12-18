@@ -1,0 +1,19 @@
+name: "ZMK Thread Bridge"
+description: "Receives Matter 1.3 Switch events over OpenThread UDP (port 45541) from ZMK keyboards and fires Home Assistant zmk_thread_button events."
+version: "0.2.0"
+slug: "zmk_thread_bridge"
+init: false
+arch:
+  - amd64
+  - aarch64
+  - armv7
+host_network: true
+homeassistant_api: true
+options:
+  port: 45541
+  mcast_group: "ff03::1"
+  event_name: "zmk_thread_button"
+schema:
+  port: port
+  mcast_group: str
+  event_name: str

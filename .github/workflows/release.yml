@@ -76,6 +76,8 @@ jobs:
             bash "$s"
           done
           python3 -m unittest discover -s reverse/tools -p 'test_*.py'
+          python3 -m unittest discover -s ha-integration -p 'test_*.py'
+          python3 -m unittest discover -s ha-bridge -p 'test_*.py'
 
       - name: Build MCUboot & OTA Bridge
         run: |
@@ -108,6 +110,22 @@ jobs:
             rm -rf "build-${id}"
           }
 
+          # Experimental --openthread builds: ALWAYS built with --test-image (manual
+          # confirm required in WebFlasher) and ONLY published if the variant fits
+          # both the 128 KB RAM limit and the 440 KB MCUboot swap-using-move ceiling
+          # enforced by build.sh (450 560 B signed / 504 KB combined).
+          build_optional_test_variant() {
+            local id="$1"; shift
+            echo "=== Building optional test variant $id ($* --test-image) ==="
+            if BUILD_DIR="build-${id}" ./build.sh -p -c "$@" --test-image; then
+              cp "build-${id}/zephyr/zmk.signed.bin" "dist/firmware/${id}-zmk.signed.bin"
+              cp "build-${id}/combined.bin" "dist/firmware/${id}-combined.bin"
+            else
+              echo "::warning::Skipping ${id} — does not fit MCUboot slot (<= 440 KB) or RAM (<= 128 KB) limit."
+            fi
+            rm -rf "build-${id}"
+          }
+
           build_variant rainy75-iso        --rainy75 --iso
           build_variant rainy75-iso-rf24g  --rainy75 --iso --rf24g
           build_variant rainy75-ansi       --rainy75 --ansi
@@ -116,6 +134,11 @@ jobs:
           build_variant sk75-iso-rf24g     --sk75 --iso --rf24g
           build_variant sk75-ansi          --sk75 --ansi
           build_variant sk75-ansi-rf24g    --sk75 --ansi --rf24g
+
+          build_optional_test_variant sk75-iso-rf24g-openthread     --sk75 --iso --rf24g --openthread
+          build_optional_test_variant sk75-ansi-rf24g-openthread    --sk75 --ansi --rf24g --openthread
+          build_optional_test_variant rainy75-iso-rf24g-openthread  --rainy75 --iso --rf24g --openthread
+          build_optional_test_variant rainy75-ansi-rf24g-openthread --rainy75 --ansi --rf24g --openthread
 
       - name: Generate manifest.json with SHA-256 checksums
         env:
@@ -136,16 +159,42 @@ jobs:
                   "sha256": hashlib.sha256(data).hexdigest(),
               }
 
+          # (id, board, layout, rf24g, openthread, connectivity, always_test_image, label)
           variants = [
-              ("sk75-iso-rf24g",     "Womier SK75",  "ISO-DE (82-key)", True,  "Womier SK75 ISO-DE (USB + BLE + 2.4G Dongle)"),
-              ("sk75-iso",           "Womier SK75",  "ISO-DE (82-key)", False, "Womier SK75 ISO-DE (USB + BLE)"),
-              ("sk75-ansi-rf24g",    "Womier SK75",  "ANSI (81-key)",   True,  "Womier SK75 ANSI (USB + BLE + 2.4G Dongle)"),
-              ("sk75-ansi",          "Womier SK75",  "ANSI (81-key)",   False, "Womier SK75 ANSI (USB + BLE)"),
-              ("rainy75-iso-rf24g",  "Rainy 75 Pro", "ISO-DE (83-key)", True,  "Rainy 75 Pro ISO-DE (USB + BLE + 2.4G Dongle)"),
-              ("rainy75-iso",        "Rainy 75 Pro", "ISO-DE (83-key)", False, "Rainy 75 Pro ISO-DE (USB + BLE)"),
-              ("rainy75-ansi-rf24g", "Rainy 75 Pro", "ANSI (81-key)",   True,  "Rainy 75 Pro ANSI (USB + BLE + 2.4G Dongle)"),
-              ("rainy75-ansi",       "Rainy 75 Pro", "ANSI (81-key)",   False, "Rainy 75 Pro ANSI (USB + BLE)"),
+              ("sk75-iso-rf24g",               "Womier SK75",  "ISO-DE (82-key)", True,  False, "rf24g",            False, "Womier SK75 ISO-DE (USB + BLE + 2.4G Dongle)"),
+              ("sk75-iso",                     "Womier SK75",  "ISO-DE (82-key)", False, False, "ble",              False, "Womier SK75 ISO-DE (USB + BLE)"),
+              ("sk75-iso-rf24g-openthread",    "Womier SK75",  "ISO-DE (82-key)", True,  True,  "rf24g-openthread", True,  "Womier SK75 ISO-DE (USB + BLE + 2.4G + Thread Testing)"),
+              ("sk75-ansi-rf24g",              "Womier SK75",  "ANSI (81-key)",   True,  False, "rf24g",            False, "Womier SK75 ANSI (USB + BLE + 2.4G Dongle)"),
+              ("sk75-ansi",                    "Womier SK75",  "ANSI (81-key)",   False, False, "ble",              False, "Womier SK75 ANSI (USB + BLE)"),
+              ("sk75-ansi-rf24g-openthread",   "Womier SK75",  "ANSI (81-key)",   True,  True,  "rf24g-openthread", True,  "Womier SK75 ANSI (USB + BLE + 2.4G + Thread Testing)"),
+              ("rainy75-iso-rf24g",            "Rainy 75 Pro", "ISO-DE (83-key)", True,  False, "rf24g",            False, "Rainy 75 Pro ISO-DE (USB + BLE + 2.4G Dongle)"),
+              ("rainy75-iso",                  "Rainy 75 Pro", "ISO-DE (83-key)", False, False, "ble",              False, "Rainy 75 Pro ISO-DE (USB + BLE)"),
+              ("rainy75-iso-rf24g-openthread", "Rainy 75 Pro", "ISO-DE (83-key)", True,  True,  "rf24g-openthread", True,  "Rainy 75 Pro ISO-DE (USB + BLE + 2.4G + Thread Testing)"),
+              ("rainy75-ansi-rf24g",           "Rainy 75 Pro", "ANSI (81-key)",   True,  False, "rf24g",            False, "Rainy 75 Pro ANSI (USB + BLE + 2.4G Dongle)"),
+              ("rainy75-ansi",                 "Rainy 75 Pro", "ANSI (81-key)",   False, False, "ble",              False, "Rainy 75 Pro ANSI (USB + BLE)"),
+              ("rainy75-ansi-rf24g-openthread","Rainy 75 Pro", "ANSI (81-key)",   True,  True,  "rf24g-openthread", True,  "Rainy 75 Pro ANSI (USB + BLE + 2.4G + Thread Testing)"),
           ]
+
+          builds = []
+          for vid, board, layout, rf24g, openthread, conn, force_test, label in variants:
+              s_name = f"{vid}-zmk.signed.bin"
+              c_name = f"{vid}-combined.bin"
+              if not (os.path.isfile(os.path.join(fw_dir, s_name)) and os.path.isfile(os.path.join(fw_dir, c_name))):
+                  print(f"Manifest: omitting {vid} (not built / exceeded slot or RAM limit)")
+                  continue
+              entry = {
+                  "id": vid,
+                  "board": board,
+                  "layout": layout,
+                  "rf24g": rf24g,
+                  "openthread": openthread,
+                  "connectivity": conn,
+                  "test_image": bool(is_test_image or force_test),
+                  "label": label,
+                  "signed": meta(s_name),
+                  "combined": meta(c_name),
+              }
+              builds.append(entry)
 
           manifest = {
               "version": release_tag or os.environ.get("GITHUB_SHA", "")[:8],
@@ -154,18 +203,7 @@ jobs:
               "test_image": is_test_image,
               "bridge": meta("bridge_ota.bin"),
               "mcuboot": meta("mcuboot.bin"),
-              "builds": [
-                  {
-                      "id": vid,
-                      "board": board,
-                      "layout": layout,
-                      "rf24g": rf24g,
-                      "label": label,
-                      "signed": meta(f"{vid}-zmk.signed.bin"),
-                      "combined": meta(f"{vid}-combined.bin"),
-                  }
-                  for vid, board, layout, rf24g, label in variants
-              ],
+              "builds": builds,
           }
 
           with open(os.path.join(fw_dir, "manifest.json"), "w") as f:

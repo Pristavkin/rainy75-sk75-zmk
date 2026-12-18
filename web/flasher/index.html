@@ -872,8 +872,17 @@ pre.log {
     return s;
   }
 
-  function connLabel(rf24g) {
-    return rf24g ? "USB + BLE + 2.4G Dongle" : "USB + BLE";
+  function connKey(b) {
+    if (b && b.connectivity) return String(b.connectivity);
+    if (b && b.openthread) return b.rf24g ? "rf24g-openthread" : "openthread";
+    return (b && b.rf24g) ? "rf24g" : "ble";
+  }
+
+  function connLabel(c) {
+    if (c === true || c === "rf24g") return "USB + BLE + 2.4G Dongle";
+    if (c === "rf24g-openthread") return "USB + BLE + 2.4G + Thread (Testing)";
+    if (c === "openthread") return "USB + BLE + Thread (Testing)";
+    return "USB + BLE";
   }
 
   function resolvePickerState(catalog, desired = {}) {
@@ -892,10 +901,12 @@ pre.log {
     }
     if (!layout) layout = layouts[0];
     const byLayout = byBoard.filter((b) => b.layout === layout);
-    const conns = [...new Set(byLayout.map((b) => !!b.rf24g))];
-    const rf24g = (typeof desired.rf24g === "boolean" && conns.includes(desired.rf24g)) ? desired.rf24g : conns[0];
-    const build = byLayout.find((b) => !!b.rf24g === rf24g) || byLayout[0];
-    const testImage = !!(release.manifest && release.manifest.test_image);
+    const conns = [...new Set(byLayout.map((b) => connKey(b)))];
+    const desiredConn = desired.connectivity || (typeof desired.rf24g === "boolean" ? (desired.rf24g ? "rf24g" : "ble") : null);
+    const connectivity = (desiredConn && conns.includes(desiredConn)) ? desiredConn : conns[0];
+    const build = byLayout.find((b) => connKey(b) === connectivity) || byLayout[0];
+    const rf24g = !!(build && build.rf24g);
+    const testImage = !!((release.manifest && release.manifest.test_image) || (build && build.test_image));
     return {
       release,
       testImage,
@@ -906,7 +917,7 @@ pre.log {
         testImage: !!(r.manifest && r.manifest.test_image),
       })),
       boards, layouts, conns,
-      board, layout, rf24g, build,
+      board, layout, connectivity, rf24g, build,
     };
   }
 
@@ -918,7 +929,7 @@ pre.log {
     parseMcubootHeader, parseMcubootSlot0Header, calcCombinedBackupSize, validateSettingsBackup,
     parseTelinkHeader, isClearedTlnk, repairStockBackup, normalizeRestoreImage, calcStagingLayout, buildOtaSegment, hexOf,
     extractTlnkFromExe, patchSk75V0104Bin, patchSk75V0104Exe,
-    normalizeReleaseCatalog, layoutFamily, connLabel, resolvePickerState,
+    normalizeReleaseCatalog, layoutFamily, connKey, connLabel, resolvePickerState,
   });
 })();
 </script>
@@ -1098,7 +1109,7 @@ pre.log {
       info: $(`${prefix}-selected-info`),
       testBanner: $(`${prefix}-test-banner`),
     };
-    const state = { version: "", board: "", layout: "", rf24g: true, resolved: null };
+    const state = { version: "", board: "", layout: "", connectivity: "rf24g", resolved: null };
 
     function render() {
       const res = F.resolvePickerState(catalog, state);
@@ -1112,7 +1123,7 @@ pre.log {
       state.version = res.release.version;
       state.board = res.board;
       state.layout = res.layout;
-      state.rf24g = res.rf24g;
+      state.connectivity = res.connectivity;
 
       els.board.replaceChildren(...res.boards.map((b) => Object.assign(document.createElement("option"), { value: b, textContent: b })));
       els.board.value = res.board;
@@ -1120,8 +1131,8 @@ pre.log {
       els.layout.replaceChildren(...res.layouts.map((l) => Object.assign(document.createElement("option"), { value: l, textContent: l })));
       els.layout.value = res.layout;
 
-      els.conn.replaceChildren(...res.conns.map((c) => Object.assign(document.createElement("option"), { value: c ? "1" : "0", textContent: F.connLabel(c) })));
-      els.conn.value = res.rf24g ? "1" : "0";
+      els.conn.replaceChildren(...res.conns.map((c) => Object.assign(document.createElement("option"), { value: c, textContent: F.connLabel(c) })));
+      els.conn.value = res.connectivity;
 
       els.ver.replaceChildren(...res.versions.map((v) => {
         const dt = v.built_at ? ` (${v.built_at.slice(0, 10)})` : "";
@@ -1147,7 +1158,7 @@ pre.log {
 
     els.board.addEventListener("change", () => { state.board = els.board.value; render(); updateButtons(); });
     els.layout.addEventListener("change", () => { state.layout = els.layout.value; render(); updateButtons(); });
-    els.conn.addEventListener("change", () => { state.rf24g = els.conn.value === "1"; render(); updateButtons(); });
+    els.conn.addEventListener("change", () => { state.connectivity = els.conn.value; render(); updateButtons(); });
     els.ver.addEventListener("change", () => { state.version = els.ver.value; render(); updateButtons(); });
 
     return {

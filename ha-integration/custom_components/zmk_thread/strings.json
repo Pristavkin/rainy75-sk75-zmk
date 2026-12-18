@@ -1,0 +1,54 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ZMK OpenThread Keyboard",
+        "description": "Add your ZMK OpenThread keyboard as a native Home Assistant device with Button Event entities and Device Triggers (no MQTT required).",
+        "data": {
+          "device_name": "Device name",
+          "mode": "Receiver mode",
+          "port": "UDP port (direct UDP mode)",
+          "mcast_group": "IPv6 multicast group",
+          "event_name": "Home Assistant event name",
+          "button_count": "Number of Matter/Thread buttons (1-12)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ZMK OpenThread Keyboard Options",
+        "data": {
+          "device_name": "Device name",
+          "mode": "Receiver mode",
+          "port": "UDP port (direct UDP mode)",
+          "mcast_group": "IPv6 multicast group",
+          "event_name": "Home Assistant event name",
+          "button_count": "Number of Matter/Thread buttons (1-12)"
+        }
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "short_release": "{subtype} short press",
+      "long_release": "{subtype} long press",
+      "initial_press": "{subtype} pressed down"
+    },
+    "trigger_subtype": {
+      "button_1": "Button 1",
+      "button_2": "Button 2",
+      "button_3": "Button 3",
+      "button_4": "Button 4",
+      "button_5": "Button 5",
+      "button_6": "Button 6",
+      "button_7": "Button 7",
+      "button_8": "Button 8",
+      "button_9": "Button 9",
+      "button_10": "Button 10",
+      "button_11": "Button 11",
+      "button_12": "Button 12"
+    }
+  }
+}

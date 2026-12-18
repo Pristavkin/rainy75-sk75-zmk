@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ZMK Thread Network Provisioning (USB)</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6f8; --fg: #1a1c20; --muted: #555d6b; --card: #ffffff; --line: #d8dce2;
+  --accent: #1f56d1; --accent-fg: #ffffff;
+  --ok-bg: #e3f5ea; --ok-fg: #11582f;
+  --warn-bg: #fff3d1; --warn-fg: #5f4300;
+  --err-bg: #fde7e7; --err-fg: #861b1b;
+  --code-bg: #eef1f6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14161a; --fg: #e6e8ec; --muted: #a3aab6; --card: #1d2026; --line: #343943;
+    --accent: #7ea4ff; --accent-fg: #0b1222;
+    --ok-bg: #143222; --ok-fg: #9ce8bc;
+    --warn-bg: #3a2e0e; --warn-fg: #ffd98c;
+    --err-bg: #3e1818; --err-fg: #ffb8b8;
+    --code-bg: #111318;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header.bar {
+  position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
+  gap: .5rem 1rem; padding: .7rem 1.2rem; background: var(--card); border-bottom: 1px solid var(--line);
+}
+header h1 { margin: 0 auto 0 0; font-size: 1.08rem; }
+nav.links a { color: var(--accent); text-decoration: none; font-size: .9rem; margin-left: .8rem; }
+main { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: .65rem; padding: 1rem 1.2rem; margin-bottom: 1rem; }
+h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+p.help { color: var(--muted); font-size: .88rem; margin: .3rem 0 .7rem; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .5rem 0; }
+button {
+  font: inherit; padding: .42rem .85rem; border-radius: .45rem; cursor: pointer;
+  border: 1px solid var(--line); background: var(--card); color: var(--fg);
+}
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
+button.danger { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-fg); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+textarea {
+  width: 100%; min-height: 4.5rem; font: 13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+  padding: .6rem; border-radius: .45rem; border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+}
+.banner { padding: .6rem .9rem; border-radius: .45rem; margin: .6rem 0; font-size: .9rem; }
+.banner.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.banner.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.banner.err { background: var(--err-bg); color: var(--err-fg); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem; margin: .6rem 0; }
+.stat { padding: .6rem .8rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--bg); }
+.stat .k { font-size: .78rem; color: var(--muted); }
+.stat .v { font-size: 1rem; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+pre.log {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: .5rem;
+  padding: .65rem; max-height: 11rem; overflow: auto; font: 12.5px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre-wrap; margin: .4rem 0 0;
+}
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>ZMK Thread Network Provisioning</h1>
+  <nav class="links">
+    <a href="../">Tools</a>
+    <a href="../flasher/">WebFlasher</a>
+    <a href="../config/">Live Settings</a>
+    <a href="../console/">Serial Monitor</a>
+    <a href="../bench/">Latency Bench</a>
+  </nav>
+</header>
+
+<main>
+  <div id="api-warn" class="banner warn" hidden>Web Serial is not supported in this browser. Use Chrome or Edge on desktop.</div>
+
+  <section class="card">
+    <h2>1. Connect Keyboard over USB (mcumgr Group 68)</h2>
+    <p class="help">Connects to the ZMK Console port (<code>1d50:615e</code>, 115200 baud) to read live Thread status and provision your Home Assistant Thread Active Operational Dataset TLV.</p>
+    <div class="row">
+      <button id="btn-conn" type="button" class="primary">Connect USB (Console)</button>
+      <button id="btn-disc" type="button" hidden>Disconnect</button>
+      <button id="btn-refresh" type="button" disabled>Refresh Status</button>
+      <button id="btn-start" type="button" disabled>Start Thread</button>
+      <button id="btn-stop" type="button" disabled>Stop Thread</button>
+      <button id="btn-clear-ds" type="button" class="danger" disabled>Wipe Dataset</button>
+    </div>
+    <div id="st-grid" class="grid" hidden>
+      <div class="stat"><div class="k">Role</div><div id="st-role" class="v">-</div></div>
+      <div class="stat"><div class="k">Attached</div><div id="st-att" class="v">-</div></div>
+      <div class="stat"><div class="k">Channel</div><div id="st-ch" class="v">-</div></div>
+      <div class="stat"><div class="k">PAN ID</div><div id="st-pan" class="v">-</div></div>
+      <div class="stat"><div class="k">RLOC16</div><div id="st-rloc" class="v">-</div></div>
+      <div class="stat"><div class="k">UDP TX / Err</div><div id="st-tx" class="v">-</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Provision Home Assistant Thread Network (Active Dataset TLV)</h2>
+    <p class="help">
+      In Home Assistant open <strong>Settings -&gt; Devices &amp; Services -&gt; Thread -&gt; Configure -&gt; Preferred network (i)</strong> and copy the <strong>Active dataset TLVs</strong> hex string.
+      Everything stays 100% local in your browser and is sent directly over USB to your keyboard's OpenThread NVS storage.
+    </p>
+    <textarea id="txt-tlvs" placeholder="Paste Active Operational Dataset TLV hex here (e.g. 0e080000000000010000000300000f35060004001fffe00208...)"></textarea>
+    <div id="ds-preview" class="banner ok" hidden></div>
+    <div class="row">
+      <button id="btn-save-ds" type="button" class="primary" disabled>Save Dataset to Keyboard &amp; Join Thread</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3. Test Matter Generic Switch Events (to Home Assistant Bridge)</h2>
+    <p class="help">Sends a live Matter 1.3 Switch Cluster (<code>0x003B</code>) event over Thread UDP port <code>45541</code> to verify your <code>ha-bridge</code> end-to-end. Leave Target IPv6 at <code>ff03::1</code> for local OTBR, or enter your Home Assistant host IPv6 address for external Border Routers.</p>
+    <div class="row">
+      <input id="inp-dst" type="text" value="ff03::1" placeholder="ff03::1 or Home Assistant IPv6" style="flex:1;min-width:220px;padding:.45rem .65rem;border:1px solid var(--border);border-radius:8px;font:13px var(--mono);background:var(--bg);color:var(--fg)">
+      <button id="btn-set-dst" type="button" disabled>Set Target IPv6</button>
+    </div>
+    <div class="row">
+      <button type="button" class="btn-test" data-btn="1" data-evt="3" disabled>Test Button 1 (Short)</button>
+      <button type="button" class="btn-test" data-btn="1" data-evt="4" disabled>Test Button 1 (Long)</button>
+      <button type="button" class="btn-test" data-btn="2" data-evt="3" disabled>Test Button 2 (Short)</button>
+      <button type="button" class="btn-test" data-btn="3" data-evt="3" disabled>Test Button 3 (Short)</button>
+      <button type="button" class="btn-test" data-btn="4" data-evt="3" disabled>Test Button 4 (Short)</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Activity Log</h2>
+    <pre id="log" class="log"></pre>
+  </section>
+</main>
+
+<script data-core id="thread-core">
+"use strict";
+(() => {
+  const T = (globalThis.ThreadCore = globalThis.ThreadCore || {});
+  const utf8 = new TextEncoder();
+  const utf8In = new TextDecoder("utf-8", { fatal: false });
+  const USB_ZMK = { usbVendorId: 0x1d50, usbProductId: 0x615e };
+  const SMP = { READ: 0, WRITE: 2, HDR: 8, GROUP_OT: 68, CMD_STATUS: 0, CMD_SET_DS: 1, CMD_CONTROL: 2, CMD_TEST_BTN: 3 };
+  const ROLES = ["disabled", "detached", "child (SED)", "router", "leader"];
+
+  function crc16Xmodem(data) {
+    let crc = 0;
+    for (let i = 0; i < data.length; i++) {
+      crc ^= data[i] << 8;
+      for (let b = 0; b < 8; b++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+    return crc;
+  }
+
+  function cborHead(out, major, n) {
+    const m = major << 5;
+    if (n < 24) out.push(m | n);
+    else if (n < 0x100) out.push(m | 24, n);
+    else if (n < 0x10000) out.push(m | 25, n >> 8, n & 255);
+    else out.push(m | 26, n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255);
+  }
+
+  function cborEncode(v) {
+    const out = [];
+    const item = (x) => {
+      if (x === false) out.push(0xf4);
+      else if (x === true) out.push(0xf5);
+      else if (x === null) out.push(0xf6);
+      else if (typeof x === "number") cborHead(out, x >= 0 ? 0 : 1, x >= 0 ? x : -1 - x);
+      else if (typeof x === "string") { const b = utf8.encode(x); cborHead(out, 3, b.length); for (const c of b) out.push(c); }
+      else if (ArrayBuffer.isView(x)) { const b = new Uint8Array(x.buffer, x.byteOffset, x.byteLength); cborHead(out, 2, b.length); for (const c of b) out.push(c); }
+      else if (typeof x === "object") { const ks = Object.keys(x); cborHead(out, 5, ks.length); for (const k of ks) { item(k); item(x[k]); } }
+    };
+    item(v);
+    return new Uint8Array(out);
+  }
+
+  function cborDecode(buf) {
+    let p = 0;
+    const len = (ai) => {
+      if (ai < 24) return ai;
+      if (ai === 24) return buf[p++];
+      if (ai === 25) { const v = (buf[p] << 8) | buf[p + 1]; p += 2; return v; }
+      if (ai === 26) { const v = ((buf[p] << 24) | (buf[p + 1] << 16) | (buf[p + 2] << 8) | buf[p + 3]) >>> 0; p += 4; return v; }
+      throw new Error("bad cbor");
+    };
+    const read = () => {
+      const b = buf[p++]; const maj = b >> 5; const ai = b & 31;
+      if (maj === 0) return len(ai);
+      if (maj === 1) return -1 - len(ai);
+      if (maj === 2) { const n = len(ai); const s = buf.slice(p, p + n); p += n; return s; }
+      if (maj === 3) { const n = len(ai); const s = utf8In.decode(buf.subarray(p, p + n)); p += n; return s; }
+      if (maj === 4) { const a = []; if (ai === 31) { while (buf[p] !== 0xff) a.push(read()); p++; } else { const n = len(ai); for (let i = 0; i < n; i++) a.push(read()); } return a; }
+      if (maj === 5) { const o = {}; if (ai === 31) { while (buf[p] !== 0xff) { const k = read(); o[k] = read(); } p++; } else { const n = len(ai); for (let i = 0; i < n; i++) { const k = read(); o[k] = read(); } } return o; }
+      if (b === 0xf4) return false;
+      if (b === 0xf5) return true;
+      if (b === 0xf6) return null;
+      throw new Error("cbor simple " + b);
+    };
+    return read();
+  }
+
+  function smpFrame(op, group, cmd, seq, body) {
+    const pay = cborEncode(body || {});
+    const out = new Uint8Array(SMP.HDR + pay.length);
+    out[0] = op; out[2] = pay.length >> 8; out[3] = pay.length & 0xff;
+    out[4] = group >> 8; out[5] = group & 0xff; out[6] = seq & 0xff; out[7] = cmd & 0xff;
+    out.set(pay, SMP.HDR);
+    return out;
+  }
+
+  function smpParse(frame) {
+    return {
+      op: frame[0], group: (frame[4] << 8) | frame[5], seq: frame[6], cmd: frame[7],
+      body: frame.length > SMP.HDR ? cborDecode(frame.subarray(SMP.HDR)) : {},
+    };
+  }
+
+  function b64Encode(u8) { let s = ""; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
+  function b64Decode(s) { const bin = atob(s); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; }
+
+  function smpSerialEncode(frame) {
+    const totalLen = frame.length + 2;
+    const inner = new Uint8Array(2 + totalLen);
+    inner[0] = totalLen >> 8; inner[1] = totalLen & 0xff;
+    inner.set(frame, 2);
+    const crc = crc16Xmodem(frame);
+    inner[2 + frame.length] = crc >> 8; inner[3 + frame.length] = crc & 0xff;
+    const b64 = b64Encode(inner);
+    const lines = [];
+    for (let i = 0; i < b64.length; i += 124) {
+      lines.push(utf8.encode((i === 0 ? "\x06\x09" : "\x04\x14") + b64.slice(i, i + 124) + "\n"));
+    }
+    return lines;
+  }
+
+  class SerialDecoder {
+    constructor() { this.line = []; this.b64 = ""; this.active = false; }
+    push(bytes) {
+      const frames = [];
+      for (const b of bytes) {
+        if (b === 0x0a) { const f = this._finish(this.line); if (f) frames.push(f); this.line = []; }
+        else if (b !== 0x0d) this.line.push(b);
+      }
+      return frames;
+    }
+    _finish(arr) {
+      if (arr.length < 2) return null;
+      const a = arr[0], b = arr[1];
+      const text = String.fromCharCode(...arr.slice(2));
+      if (a === 0x06 && b === 0x09) { this.b64 = text; this.active = true; }
+      else if (a === 0x04 && b === 0x14 && this.active) { this.b64 += text; }
+      else return null;
+      try {
+        const raw = b64Decode(this.b64);
+        if (raw.length < 4) return null;
+        const totalLen = (raw[0] << 8) | raw[1];
+        if (totalLen < 2 || raw.length < 2 + totalLen) return null;
+        const pkt = raw.subarray(2, 2 + totalLen - 2);
+        const want = (raw[2 + totalLen - 2] << 8) | raw[2 + totalLen - 1];
+        this.active = false; this.b64 = "";
+        return crc16Xmodem(pkt) === want ? pkt : null;
+      } catch (e) { return null; }
+    }
+  }
+
+  /* Parse Thread Operational Dataset TLV hex string (extracts Channel, PAN ID, Network Name). */
+  function parseDatasetHex(hexStr) {
+    const clean = String(hexStr || "").replace(/[\s:_-]+/g, "");
+    if (!clean.length || (clean.length & 1) || !/^[0-9a-fA-F]+$/.test(clean)) {
+      return { ok: false, error: "Invalid hex string (must be even number of hex digits)" };
+    }
+    const bytes = new Uint8Array(clean.length / 2);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+    if (bytes.length > 254) return { ok: false, error: "Dataset exceeds 254-byte Thread TLV limit" };
+
+    let p = 0, channel = null, panId = null, name = null, hasKey = false;
+    while (p + 2 <= bytes.length) {
+      const t = bytes[p], l = bytes[p + 1];
+      if (p + 2 + l > bytes.length) return { ok: false, error: `Truncated TLV at offset ${p}` };
+      const v = bytes.subarray(p + 2, p + 2 + l);
+      if (t === 0 && l === 3) channel = (v[1] << 8) | v[2];
+      else if (t === 1 && l === 2) panId = (v[0] << 8) | v[1];
+      else if (t === 3) name = utf8In.decode(v);
+      else if (t === 5 && l === 16) hasKey = true;
+      p += 2 + l;
+    }
+    if (p !== bytes.length) return { ok: false, error: "Trailing byte in TLV stream" };
+    if (!hasKey) return { ok: false, error: "Missing Network Key TLV (type 5, 16 bytes)" };
+    return { ok: true, bytes, channel, panId, name };
+  }
+
+  Object.assign(T, { USB_ZMK, SMP, ROLES, crc16Xmodem, cborEncode, cborDecode, smpFrame, smpParse, smpSerialEncode, SerialDecoder, parseDatasetHex });
+})();
+</script>
+
+<script id="thread-ui">
+"use strict";
+(() => {
+  const T = globalThis.ThreadCore;
+  const $ = (id) => document.getElementById(id);
+
+  if (!("serial" in navigator)) $("api-warn").hidden = false;
+
+  function log(msg) {
+    const ts = new Date().toTimeString().slice(0, 8);
+    const el = $("log");
+    el.textContent += `[${ts}] ${msg}\n`;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  let sess = null;
+  let parsedDs = null;
+  let pollTimer = null;
+
+  function updateButtons() {
+    const c = !!sess;
+    $("btn-conn").hidden = c;
+    $("btn-disc").hidden = !c;
+    $("btn-refresh").disabled = !c;
+    $("btn-start").disabled = !c;
+    $("btn-stop").disabled = !c;
+    $("btn-clear-ds").disabled = !c;
+    $("btn-save-ds").disabled = !c || !parsedDs;
+    $("btn-set-dst").disabled = !c;
+    document.querySelectorAll(".btn-test").forEach((b) => { b.disabled = !c; });
+  }
+
+  async function openSerialSmp() {
+    const port = await navigator.serial.requestPort({ filters: [T.USB_ZMK] });
+    await port.open({ baudRate: 115200 });
+    await port.setSignals({ dataTerminalReady: true, requestToSend: false }).catch(() => {});
+    const dec = new T.SerialDecoder();
+    const writer = port.writable.getWriter();
+    const reader = port.readable.getReader();
+    let open = true, seq = 0, waiting = null;
+    const api = {
+      async request(op, group, cmd, body = {}, timeoutMs = 3000) {
+        const s = seq; seq = (seq + 1) & 0xff;
+        const frame = T.smpFrame(op, group, cmd, s, body);
+        let timer;
+        const p = new Promise((resolve, reject) => {
+          waiting = { group, cmd, seq: s, resolve, reject };
+          timer = setTimeout(() => { if (waiting && waiting.seq === s) waiting = null; reject(new Error("SMP timeout")); }, timeoutMs);
+        });
+        try {
+          for (const line of T.smpSerialEncode(frame)) await writer.write(line);
+          return await p;
+        } finally { clearTimeout(timer); }
+      },
+      async close() {
+        open = false;
+        if (waiting) { waiting.reject(new Error("Disconnected")); waiting = null; }
+        try { await reader.cancel(); } catch (e) {}
+        try { reader.releaseLock(); } catch (e) {}
+        try { writer.releaseLock(); } catch (e) {}
+        try { await port.close(); } catch (e) {}
+      },
+    };
+    (async () => {
+      try {
+        while (open) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+          for (const f of dec.push(value)) {
+            if (!waiting) continue;
+            try {
+              const p = T.smpParse(f);
+              if (p.group === waiting.group && p.cmd === waiting.cmd && p.seq === waiting.seq) {
+                const w = waiting; waiting = null; w.resolve(p.body);
+              }
+            } catch (e) {}
+          }
+        }
+      } catch (e) {}
+    })();
+    try {
+      const r = await api.request(T.SMP.READ, T.SMP.GROUP_OT, T.SMP.CMD_STATUS, {}, 2500);
+      if (r.rc) throw new Error("Group 68 error rc=" + r.rc);
+      return { api, initial: r };
+    } catch (e) {
+      await api.close();
+      throw new Error("Port did not answer Group 68 (make sure the keyboard runs an --openthread / --matter-sed build and pick the Console COM port).");
+    }
+  }
+
+  function renderStatus(r) {
+    $("st-grid").hidden = false;
+    $("st-role").textContent = T.ROLES[r.role] || String(r.role);
+    $("st-att").textContent = r.attached ? "YES" : (r.has_dataset ? "joining..." : "no dataset");
+    $("st-ch").textContent = r.channel ? String(r.channel) : "-";
+    $("st-pan").textContent = r.pan_id ? "0x" + r.pan_id.toString(16).toUpperCase().padStart(4, "0") : "-";
+    $("st-rloc").textContent = r.attached ? "0x" + (r.rloc16 || 0).toString(16).toUpperCase().padStart(4, "0") : "-";
+    $("st-tx").textContent = `${r.tx_cnt || 0} / ${r.tx_err || 0}`;
+    if (r.dst && document.activeElement !== $("inp-dst")) $("inp-dst").value = r.dst;
+  }
+
+  async function refresh() {
+    if (!sess) return;
+    const r = await sess.request(T.SMP.READ, T.SMP.GROUP_OT, T.SMP.CMD_STATUS, {}, 2500);
+    renderStatus(r);
+  }
+
+  $("txt-tlvs").addEventListener("input", () => {
+    const raw = $("txt-tlvs").value.trim();
+    const el = $("ds-preview");
+    if (!raw) { parsedDs = null; el.hidden = true; updateButtons(); return; }
+    const res = T.parseDatasetHex(raw);
+    if (res.ok) {
+      parsedDs = res.bytes;
+      el.className = "banner ok"; el.hidden = false;
+      el.textContent = `Valid Thread Dataset (${res.bytes.length} B): Network="${res.name || "?"}", Channel=${res.channel ?? "?"}, PAN=0x${(res.panId ?? 0).toString(16).toUpperCase().padStart(4, "0")}`;
+    } else {
+      parsedDs = null;
+      el.className = "banner err"; el.hidden = false;
+      el.textContent = res.error;
+    }
+    updateButtons();
+  });
+
+  $("btn-conn").addEventListener("click", async () => {
+    try {
+      const { api, initial } = await openSerialSmp();
+      sess = api;
+      renderStatus(initial);
+      log("Connected to ZMK OpenThread Group 68 over USB.");
+      clearInterval(pollTimer);
+      pollTimer = setInterval(() => refresh().catch(() => {}), 2000);
+      updateButtons();
+    } catch (e) { log("Connect error: " + e.message); }
+  });
+
+  $("btn-disc").addEventListener("click", async () => {
+    clearInterval(pollTimer);
+    if (sess) await sess.close();
+    sess = null;
+    $("st-grid").hidden = true;
+    updateButtons();
+    log("Disconnected.");
+  });
+
+  $("btn-refresh").addEventListener("click", () => refresh().catch((e) => log("Refresh error: " + e.message)));
+  $("btn-start").addEventListener("click", async () => {
+    try {
+      await sess.request(T.SMP.WRITE, T.SMP.GROUP_OT, T.SMP.CMD_CONTROL, { en: true }, 3000);
+      log("Thread started."); await refresh();
+    } catch (e) { log("Start error: " + e.message); }
+  });
+  $("btn-stop").addEventListener("click", async () => {
+    try {
+      await sess.request(T.SMP.WRITE, T.SMP.GROUP_OT, T.SMP.CMD_CONTROL, { en: false }, 3000);
+      log("Thread stopped."); await refresh();
+    } catch (e) { log("Stop error: " + e.message); }
+  });
+  $("btn-clear-ds").addEventListener("click", async () => {
+    if (!confirm("Erase stored Thread dataset from keyboard NVS?")) return;
+    try {
+      await sess.request(T.SMP.WRITE, T.SMP.GROUP_OT, T.SMP.CMD_CONTROL, { clear: true }, 3000);
+      log("Thread dataset wiped."); await refresh();
+    } catch (e) { log("Wipe error: " + e.message); }
+  });
+
+  $("btn-save-ds").addEventListener("click", async () => {
+    if (!sess || !parsedDs) return;
+    try {
+      const r = await sess.request(T.SMP.WRITE, T.SMP.GROUP_OT, T.SMP.CMD_SET_DS, { tlvs: parsedDs }, 5000);
+      if (r.rc) throw new Error("Refused rc=" + r.rc);
+      log(`Saved Thread Active Dataset (${r.len} B) to keyboard NVS & started joining!`);
+      await refresh();
+    } catch (e) { log("Provision error: " + e.message); }
+  });
+
+  $("btn-set-dst").addEventListener("click", async () => {
+    const dst = $("inp-dst").value.trim();
+    if (!sess || !dst) return;
+    try {
+      const r = await sess.request(T.SMP.WRITE, T.SMP.GROUP_OT, T.SMP.CMD_CONTROL, { dst }, 3000);
+      if (r.rc) throw new Error("Invalid IPv6 rc=" + r.rc);
+      log(`Target IPv6 set to [${dst}]:45541.`);
+      await refresh();
+    } catch (e) { log("Set target error: " + e.message); }
+  });
+
+  document.querySelectorAll(".btn-test").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        const b = parseInt(btn.dataset.btn, 10), e = parseInt(btn.dataset.evt, 10);
+        const r = await sess.request(T.SMP.WRITE, T.SMP.GROUP_OT, T.SMP.CMD_TEST_BTN, { btn: b, evt: e }, 3000);
+        log(r.rc === 0 ? `Sent Matter Switch event: Button ${b} (evt=${e}) over Thread!` : `Send failed: rc=${r.rc} (is Thread attached?)`);
+        await refresh();
+      } catch (err) { log("Test send error: " + err.message); }
+    });
+  });
+
+  updateButtons();
+})();
+</script>
+</body>
+</html>

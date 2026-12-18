@@ -1,0 +1,54 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ZMK OpenThread Keyboard",
+        "description": "Bindet deine ZMK-OpenThread-Tastatur als natives Home-Assistant-Gerät mit Button-Event-Entitäten und Geräte-Auslösern ein (ohne MQTT).",
+        "data": {
+          "device_name": "Gerätename",
+          "mode": "Empfangsmodus",
+          "port": "UDP-Port (bei Direkt-UDP)",
+          "mcast_group": "IPv6-Multicast-Gruppe",
+          "event_name": "Home-Assistant-Event-Name",
+          "button_count": "Anzahl Matter/Thread-Buttons (1-12)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ZMK OpenThread Keyboard Optionen",
+        "data": {
+          "device_name": "Gerätename",
+          "mode": "Empfangsmodus",
+          "port": "UDP-Port (bei Direkt-UDP)",
+          "mcast_group": "IPv6-Multicast-Gruppe",
+          "event_name": "Home-Assistant-Event-Name",
+          "button_count": "Anzahl Matter/Thread-Buttons (1-12)"
+        }
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "short_release": "{subtype} kurz gedrückt",
+      "long_release": "{subtype} lang gedrückt",
+      "initial_press": "{subtype} gedrückt"
+    },
+    "trigger_subtype": {
+      "button_1": "Taste 1",
+      "button_2": "Taste 2",
+      "button_3": "Taste 3",
+      "button_4": "Taste 4",
+      "button_5": "Taste 5",
+      "button_6": "Taste 6",
+      "button_7": "Taste 7",
+      "button_8": "Taste 8",
+      "button_9": "Taste 9",
+      "button_10": "Taste 10",
+      "button_11": "Taste 11",
+      "button_12": "Taste 12"
+    }
+  }
+}

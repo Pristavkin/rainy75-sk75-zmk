@@ -178,5 +178,29 @@ fakeExe[embOff + 0x100] ^= 0xff; /* corrupt 1 byte */
 check("extractTlnkFromExe rejects corrupted CRC-32", !F.extractTlnkFromExe(fakeExe).ok);
 check("patchSk75V0104Bin rejects non-SK75 input", !F.patchSk75V0104Bin(new Uint8Array(F.SK75_V0104_SIZE)).ok);
 
+// 10. 3-way Connectivity picker (BLE / 2.4G / Thread) & per-build test_image flag
+const otCat = F.normalizeReleaseCatalog({
+  releases: [{
+    version: "v0.6.0",
+    built_at: "2026-12-18T15:00:00Z",
+    manifest: {
+      version: "v0.6.0",
+      test_image: false,
+      builds: [
+        { id: "sk75-iso-rf24g", board: "Womier SK75", layout: "ISO-DE (82-key)", rf24g: true },
+        { id: "sk75-iso", board: "Womier SK75", layout: "ISO-DE (82-key)", rf24g: false },
+        { id: "sk75-iso-rf24g-openthread", board: "Womier SK75", layout: "ISO-DE (82-key)", rf24g: true, openthread: true, connectivity: "rf24g-openthread", test_image: true },
+      ],
+    },
+  }],
+});
+const pStable = F.resolvePickerState(otCat, { board: "Womier SK75", layout: "ISO-DE (82-key)", connectivity: "rf24g" });
+const pThread = F.resolvePickerState(otCat, { board: "Womier SK75", layout: "ISO-DE (82-key)", connectivity: "rf24g-openthread" });
+check("Picker supports 3-way connectivity (rf24g / ble / rf24g-openthread)",
+  pStable && pStable.conns.length === 3 && pStable.testImage === false &&
+  pThread && pThread.build.id === "sk75-iso-rf24g-openthread" && pThread.testImage === true);
+check("connLabel formats Thread testing option clearly",
+  F.connLabel("rf24g-openthread").includes("Thread") && F.connLabel("rf24g-openthread").includes("Testing"));
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;
