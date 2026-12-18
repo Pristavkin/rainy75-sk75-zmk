@@ -20,6 +20,9 @@
 #if IS_ENABLED(CONFIG_RAINY75_RF_24G)
 #include "../rf_24g/zmk_24g.h"
 #endif
+#if IS_ENABLED(CONFIG_ZMK_OPENTHREAD)
+#include "../openthread/ot_app.h"
+#endif
 
 LOG_MODULE_REGISTER(behavior_bt_sel_ble, CONFIG_ZMK_LOG_LEVEL);
 
@@ -80,6 +83,11 @@ static int on_bt_sel_ble_pressed(struct zmk_behavior_binding *binding,
 #if IS_ENABLED(CONFIG_RAINY75_RF_24G)
     if (rf24g_is_enabled()) {
         rf24g_set_enabled(false);
+    }
+#endif
+#if IS_ENABLED(CONFIG_ZMK_OPENTHREAD)
+    if (zmk_ot_is_enabled()) {
+        (void)zmk_ot_set_enabled(false);
     }
 #endif
     int err = zmk_ble_prof_select(binding->param1);

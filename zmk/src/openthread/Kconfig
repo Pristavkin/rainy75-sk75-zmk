@@ -1,0 +1,17 @@
+config ZMK_OPENTHREAD
+	bool "Experimental OpenThread (Thread 1.3 MTD) support for ZMK"
+	depends on NET_L2_OPENTHREAD
+	default n
+	help
+	  Initializes OpenThread lifecycle callbacks and exposes a lightweight
+	  Thread UDP transport for Smart Home / Matter events on ZMK keyboards.
+
+config ZMK_MATTER_MODEL
+	bool "Experimental Matter 1.3 data-model skeleton (Generic Switch + RGB Light)"
+	depends on ZMK_OPENTHREAD
+	default y
+	help
+	  Defines Matter 1.3 standard endpoints & clusters (Endpoint 0 Root Node /
+	  Power Source, Endpoint 1 Generic Switch 0x000F / Switch Cluster 0x003B,
+	  Endpoint 2 Extended Color Light 0x010D) and encodes compact switch/status
+	  events for Thread transport or future connectedhomeip integration.

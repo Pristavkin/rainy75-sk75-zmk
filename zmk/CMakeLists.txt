@@ -153,6 +153,28 @@ if(CONFIG_RAINY75_RF_24G)
   zephyr_ld_options(-Wl,--wrap=zmk_endpoint_toggle_preferred_transport)
 endif()
 
+# Experimental OpenThread (Thread 1.3 MTD) + Matter 1.3 data-model skeleton
+if(CONFIG_ZMK_OPENTHREAD)
+  zephyr_library_named(zmk_openthread)
+  zephyr_library_include_directories(
+    ${APPLICATION_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  zephyr_library_sources(
+    src/openthread/ot_app.c
+  )
+  if(CONFIG_ZMK_MATTER_MODEL)
+    zephyr_library_sources(
+      src/openthread/matter_model.c
+      src/openthread/behavior_matter_btn.c
+    )
+  endif()
+  if(CONFIG_MCUMGR)
+    zephyr_library_sources(
+      src/openthread/ot_mgmt.c
+    )
+  endif()
+endif()
+
 # Embed git version at compile time
 execute_process(
   COMMAND git describe --always --dirty

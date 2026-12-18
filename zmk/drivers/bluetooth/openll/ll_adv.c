@@ -138,8 +138,8 @@ static struct {
 	volatile bool enabled;
 	volatile bool in_event; /* true from the first channel's start until the event ends */
 	volatile bool on_air;   /* a channel's TX / RX (or SCAN_RSP) is running */
-#ifdef CONFIG_RAINY75_RF_24G
-	/* Advertising was enabled before or during 2.4 GHz pause; resume on exit */
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
+	/* Advertising was enabled before or during radio pause; resume on exit */
 	bool paused_pending;
 #endif
 	/* a connection used the radio since the last baseband restore: every
@@ -413,7 +413,7 @@ static void next_channel(void)
 void ll_adv_arb_start(uint32_t cap_us)
 {
 	(void)cap_us;   /* fixed length, the span already covers it */
-#ifdef CONFIG_RAINY75_RF_24G
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
 	if (ll_radio_is_paused()) {
 		unsigned int key = ll_plat_lock();
 
@@ -498,7 +498,7 @@ uint8_t ll_adv_enable(bool enable)
 	unsigned int key = ll_plat_lock();
 	uint8_t st = LL_ST_SUCCESS;
 
-#ifdef CONFIG_RAINY75_RF_24G
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
 	if (ll_radio_is_paused()) {
 		if (enable) {
 			if (adv.prm.own_addr_type == LL_OWN_ADDR_RANDOM && !adv.rnd_set) {
@@ -566,7 +566,7 @@ bool ll_adv_is_enabled(void)
 	return adv.enabled;
 }
 
-#ifdef CONFIG_RAINY75_RF_24G
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
 void ll_adv_on_radio_pause(void)
 {
 	unsigned int key = ll_plat_lock();

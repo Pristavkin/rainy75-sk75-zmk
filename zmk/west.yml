@@ -22,5 +22,9 @@ manifest:
       remote: zephyrproject-rtos
       revision: v2.2.0
       path: bootloader/mcuboot
+    - name: openthread
+      remote: zephyrproject-rtos
+      revision: 3ae741f95e7dfb391dec35c48742862049eb62e8
+      path: modules/lib/openthread
   self:
     path: zmk

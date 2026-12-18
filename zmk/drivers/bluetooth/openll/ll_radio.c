@@ -65,9 +65,15 @@
 #include "ext_driver/ext_rf.h"
 #ifdef CONFIG_RAINY75_RF_24G
 #include "../../../src/rf_24g/radio_b91.h"
+#endif
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
 #include "ll_adv.h"
 #include "ll_arb.h"
 #include "ll_conn.h"
+#endif
+#if defined(CONFIG_ZMK_OPENTHREAD) && defined(CONFIG_IEEE802154_TELINK_B91)
+extern bool ieee802154_b91_radio_is_active(void);
+extern void ieee802154_b91_rf_isr(void);
 #endif
 #include "ll_defs.h"
 #include "ll_fifo.h"
@@ -646,6 +652,12 @@ _attribute_ram_code_sec_noinline_ static void rf_isr(const void *arg)
 		return;
 	}
 #endif
+#if defined(CONFIG_ZMK_OPENTHREAD) && defined(CONFIG_IEEE802154_TELINK_B91)
+	if (ieee802154_b91_radio_is_active()) {
+		ieee802154_b91_rf_isr();
+		return;
+	}
+#endif
 	uint16_t st = reg_rf_irq_status;
 
 	ARG_UNUSED(arg);
@@ -663,6 +675,11 @@ void ll_radio_flash_abort(void)
 #ifdef CONFIG_RAINY75_RF_24G
 	/* Never touch 2.4 GHz RF IRQ status or feed it into adv_isr() */
 	if (rf24g_radio_is_active()) {
+		return;
+	}
+#endif
+#if defined(CONFIG_ZMK_OPENTHREAD) && defined(CONFIG_IEEE802154_TELINK_B91)
+	if (ieee802154_b91_radio_is_active()) {
 		return;
 	}
 #endif
@@ -746,7 +763,7 @@ int ll_radio_init(ll_radio_cb_t cb)
 	return 0;
 }
 
-#ifdef CONFIG_RAINY75_RF_24G
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
 static bool radio_paused;
 static void baseband_restore(bool keep_conn);
 
@@ -826,7 +843,8 @@ void ll_radio_restore_after_24g(void)
 	ll_radio_mode_reset(&rm);
 	/* Baseband reset + BLE 1M adv init WITHOUT reconfiguring DMA
 	 * (hw_init_adv(false)): DMA0/DMA1 geometry was configured once at boot
-	 * and reused by 2.4 GHz; calling rf_set_rx_dma() at runtime freezes B91. */
+	 * and reused by 2.4 GHz and OpenThread; calling rf_set_rx_dma() at
+	 * runtime freezes B91. */
 	baseband_restore(false);
 
 	irq_unlock(key);
@@ -950,7 +968,7 @@ void ll_radio_get_stats(struct ll_radio_stats *s)
 
 void ll_radio_stop(void)
 {
-#ifdef CONFIG_RAINY75_RF_24G
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
 	if (radio_paused) {
 		return;
 	}
@@ -1172,7 +1190,7 @@ void ll_radio_fifo_set_wptr(uint8_t wptr)
  * by ll_adv_enable() under ll_plat_lock(). */
 void ll_radio_adv_restore(void)
 {
-#ifdef CONFIG_RAINY75_RF_24G
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
 	if (radio_paused) {
 		return;
 	}

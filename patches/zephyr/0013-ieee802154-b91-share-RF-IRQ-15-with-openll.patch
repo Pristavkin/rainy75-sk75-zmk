@@ -1,0 +1,341 @@
+From e97a128348459706ea15ce66f4c44945fac68572 Mon Sep 17 00:00:00 2001
+From: rainy75 build <build@localhost>
+Date: Thu, 17 Dec 2026 17:14:43 +0100
+Subject: [PATCH] ieee802154: b91: share RF IRQ 15 with openll
+
+---
+ drivers/ieee802154/ieee802154_b91.c | 195 ++++++++++++++++++++++++++++
+ 1 file changed, 195 insertions(+)
+
+diff --git a/drivers/ieee802154/ieee802154_b91.c b/drivers/ieee802154/ieee802154_b91.c
+index a5d03db3..b0f76ca4 100644
+--- a/drivers/ieee802154/ieee802154_b91.c
++++ b/drivers/ieee802154/ieee802154_b91.c
+@@ -34,6 +34,42 @@ LOG_MODULE_REGISTER(LOG_MODULE_NAME);
+ /* B91 data structure */
+ static struct b91_data data;
+ 
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++extern void ll_radio_get_rx_ring(uint8_t **base, size_t *entry_size, uint8_t *ring_n);
++static volatile bool b91_radio_owned;
++static uint8_t *b91_rx_ring;
++static size_t b91_rx_entry_size;
++static uint8_t b91_rx_ring_n;
++static uint8_t b91_rx_sw;
++static volatile uint32_t diag_isr, diag_rx, diag_tx, diag_rx_ok, diag_rx_crc;
++static volatile uint32_t diag_tx_call, diag_tx_to, diag_cca_busy, diag_last_st;
++
++void ieee802154_b91_get_diag(uint32_t out[10], uint8_t slots[4][4])
++{
++	out[0] = diag_isr;
++	out[1] = diag_rx;
++	out[2] = diag_tx;
++	out[3] = diag_rx_ok;
++	out[4] = diag_rx_crc;
++	out[5] = diag_tx_call;
++	out[6] = diag_tx_to;
++	out[7] = diag_cca_busy;
++	out[8] = diag_last_st;
++	out[9] = rf_get_rx_wptr() & 0x1Fu;
++	for (uint8_t i = 0; i < 4; i++) {
++		if (b91_rx_ring && i < b91_rx_ring_n) {
++			const uint8_t *e = &b91_rx_ring[(size_t)i * b91_rx_entry_size];
++			slots[i][0] = e[4]; /* B91_LENGTH_OFFSET */
++			slots[i][1] = e[5]; /* first payload byte (FCF lo) */
++			slots[i][2] = e[0];
++			slots[i][3] = e[1];
++		} else {
++			slots[i][0] = slots[i][1] = slots[i][2] = slots[i][3] = 0;
++		}
++	}
++}
++#endif
++
+ /* Set filter PAN ID */
+ static int b91_set_pan_id(uint16_t pan_id)
+ {
+@@ -265,12 +301,39 @@ static void b91_rf_rx_isr(void)
+ 	uint8_t *payload;
+ 	struct net_pkt *pkt;
+ 
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++	diag_rx++;
++	if (!b91_rx_ring || b91_rx_ring_n == 0u || !data.iface) {
++		return;
++	}
++	{
++		uint8_t hw = rf_get_rx_wptr() & 0x1Fu;
++		uint8_t idx = (uint8_t)(hw & (b91_rx_ring_n - 1u));
++		if (hw != b91_rx_sw) {
++			idx = (uint8_t)((hw - 1u) & (b91_rx_ring_n - 1u));
++			b91_rx_sw = hw;
++		}
++		size_t copy_len = B91_TRX_LENGTH < b91_rx_entry_size
++					  ? B91_TRX_LENGTH
++					  : b91_rx_entry_size;
++		memcpy(data.rx_buffer, &b91_rx_ring[(size_t)idx * b91_rx_entry_size], copy_len);
++		uint8_t raw_len = data.rx_buffer[B91_LENGTH_OFFSET];
++		if (raw_len < B91_PAYLOAD_MIN || raw_len > B91_PAYLOAD_MAX) {
++			diag_rx_crc++;
++			return;
++		}
++	}
++#else
+ 	/* disable DMA and clear IRQ flag */
+ 	dma_chn_dis(DMA1);
+ 	rf_clr_irq_status(FLD_RF_IRQ_RX);
++#endif
+ 
+ 	/* check CRC */
+ 	if (rf_zigbee_packet_crc_ok(data.rx_buffer)) {
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++		diag_rx_ok++;
++#endif
+ 		/* get payload length */
+ 		if (IS_ENABLED(CONFIG_IEEE802154_L2_PKT_INCL_FCS)) {
+ 			length = data.rx_buffer[B91_LENGTH_OFFSET];
+@@ -331,9 +394,18 @@ static void b91_rf_rx_isr(void)
+ 			net_pkt_unref(pkt);
+ 		}
+ 	}
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++	else {
++		diag_rx_crc++;
++	}
++#endif
+ 
+ exit:
++#if !defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
+ 	dma_chn_en(DMA1);
++#else
++	return;
++#endif
+ }
+ 
+ /* TX IRQ handler */
+@@ -352,6 +424,20 @@ static void b91_rf_tx_isr(void)
+ /* IRQ handler */
+ static void b91_rf_isr(void)
+ {
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++	uint16_t st = reg_rf_irq_status;
++
++	diag_isr++;
++	diag_last_st = st;
++	rf_clr_irq_status(FLD_RF_IRQ_ALL);
++	if (st & FLD_RF_IRQ_RX) {
++		b91_rf_rx_isr();
++	}
++	if (st & FLD_RF_IRQ_TX) {
++		diag_tx++;
++		b91_rf_tx_isr();
++	}
++#else
+ 	if (rf_get_irq_status(FLD_RF_IRQ_RX)) {
+ 		b91_rf_rx_isr();
+ 	} else if (rf_get_irq_status(FLD_RF_IRQ_TX)) {
+@@ -359,8 +445,57 @@ static void b91_rf_isr(void)
+ 	} else {
+ 		rf_clr_irq_status(FLD_RF_IRQ_ALL);
+ 	}
++#endif
++}
++
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++void ieee802154_b91_rf_isr(void)
++{
++	b91_rf_isr();
++}
++
++bool ieee802154_b91_radio_is_active(void)
++{
++	return b91_radio_owned;
++}
++
++void ieee802154_b91_radio_acquire(void)
++{
++	unsigned int key = irq_lock();
++
++	b91_radio_owned = true;
++	ll_radio_get_rx_ring(&b91_rx_ring, &b91_rx_entry_size, &b91_rx_ring_n);
++	rf_set_tx_rx_off_auto_mode();
++	if (b91_rx_ring && b91_rx_ring_n > 0u) {
++		memset(b91_rx_ring, 0, (size_t)b91_rx_ring_n * b91_rx_entry_size);
++	}
++	rf_mode_init();
++	rf_set_zigbee_250K_mode();
++	rf_set_rx_maxlen(128);
++	b91_rx_sw = rf_get_rx_wptr() & 0x1Fu;
++	if (data.current_channel >= 11 && data.current_channel <= 26) {
++		rf_set_chn(B91_LOGIC_CHANNEL_TO_PHYSICAL(data.current_channel));
++	}
++	rf_set_rxmode();
++	rf_clr_irq_status(FLD_RF_IRQ_ALL);
++	reg_rf_irq_mask = (uint16_t)(FLD_RF_IRQ_RX | FLD_RF_IRQ_TX);
++	data.is_started = true;
++	irq_unlock(key);
+ }
+ 
++void ieee802154_b91_radio_release(void)
++{
++	unsigned int key = irq_lock();
++
++	reg_rf_irq_mask = 0;
++	rf_clr_irq_status(FLD_RF_IRQ_ALL);
++	rf_set_tx_rx_off_auto_mode();
++	data.is_started = false;
++	b91_radio_owned = false;
++	irq_unlock(key);
++}
++#endif
++
+ /* Driver initialization */
+ static int b91_init(const struct device *dev)
+ {
+@@ -370,6 +505,11 @@ static int b91_init(const struct device *dev)
+ 	k_sem_init(&b91->tx_wait, 0, 1);
+ 	k_sem_init(&b91->ack_wait, 0, 1);
+ 
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++	data.is_started = false;
++	data.ack_handler_en = false;
++	data.current_channel = 0;
++#else
+ 	/* init rf module */
+ 	rf_mode_init();
+ 	rf_set_zigbee_250K_mode();
+@@ -387,6 +527,7 @@ static int b91_init(const struct device *dev)
+ 	data.is_started = true;
+ 	data.ack_handler_en = false;
+ 	data.current_channel = 0;
++#endif
+ 
+ 	return 0;
+ }
+@@ -419,6 +560,11 @@ static int b91_cca(const struct device *dev)
+ {
+ 	ARG_UNUSED(dev);
+ 
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++	if (!b91_radio_owned) {
++		return -EBUSY;
++	}
++#endif
+ 	unsigned int t1 = stimer_get_tick();
+ 
+ 	while (!clock_time_exceed(t1, B91_CCA_TIME_MAX_US)) {
+@@ -427,6 +573,9 @@ static int b91_cca(const struct device *dev)
+ 		}
+ 	}
+ 
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++	diag_cca_busy++;
++#endif
+ 	return -EBUSY;
+ }
+ 
+@@ -445,6 +594,11 @@ static int b91_set_channel(const struct device *dev, uint16_t channel)
+ 
+ 	if (data.current_channel != channel) {
+ 		data.current_channel = channel;
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++		if (!b91_radio_owned) {
++			return 0;
++		}
++#endif
+ 		rf_set_chn(B91_LOGIC_CHANNEL_TO_PHYSICAL(channel));
+ 		rf_set_rxmode();
+ 	}
+@@ -485,6 +639,11 @@ static int b91_set_txpower(const struct device *dev, int16_t dbm)
+ 		dbm = B91_TX_POWER_MAX;
+ 	}
+ 
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++	if (!b91_radio_owned) {
++		return 0;
++	}
++#endif
+ 	/* set TX power */
+ 	rf_set_power_level(b91_tx_pwr_lt[dbm - B91_TX_POWER_MIN]);
+ 
+@@ -496,6 +655,18 @@ static int b91_start(const struct device *dev)
+ {
+ 	ARG_UNUSED(dev);
+ 
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++	if (!b91_radio_owned) {
++		return 0;
++	}
++	if (!data.is_started) {
++		rf_set_rxmode();
++		delay_us(CONFIG_IEEE802154_B91_SET_TXRX_DELAY_US);
++		rf_clr_irq_status(FLD_RF_IRQ_ALL);
++		reg_rf_irq_mask = (uint16_t)(FLD_RF_IRQ_RX | FLD_RF_IRQ_TX);
++		data.is_started = true;
++	}
++#else
+ 	/* check if RF is already started */
+ 	if (!data.is_started) {
+ 		rf_set_rxmode();
+@@ -503,6 +674,7 @@ static int b91_start(const struct device *dev)
+ 		riscv_plic_irq_enable(DT_INST_IRQN(0));
+ 		data.is_started = true;
+ 	}
++#endif
+ 
+ 	return 0;
+ }
+@@ -512,6 +684,19 @@ static int b91_stop(const struct device *dev)
+ {
+ 	ARG_UNUSED(dev);
+ 
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++	if (!b91_radio_owned) {
++		data.is_started = false;
++		return 0;
++	}
++	if (data.is_started) {
++		reg_rf_irq_mask = 0;
++		rf_clr_irq_status(FLD_RF_IRQ_ALL);
++		rf_set_tx_rx_off();
++		delay_us(CONFIG_IEEE802154_B91_SET_TXRX_DELAY_US);
++		data.is_started = false;
++	}
++#else
+ 	/* check if RF is already stopped */
+ 	if (data.is_started) {
+ 		riscv_plic_irq_disable(DT_INST_IRQN(0));
+@@ -519,6 +704,7 @@ static int b91_stop(const struct device *dev)
+ 		delay_us(CONFIG_IEEE802154_B91_SET_TXRX_DELAY_US);
+ 		data.is_started = false;
+ 	}
++#endif
+ 
+ 	return 0;
+ }
+@@ -534,6 +720,12 @@ static int b91_tx(const struct device *dev,
+ 	int status;
+ 	struct b91_data *b91 = dev->data;
+ 
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++	if (!b91_radio_owned) {
++		return -EAGAIN;
++	}
++	diag_tx_call++;
++#endif
+ 	/* check for supported mode */
+ 	if (mode != IEEE802154_TX_MODE_DIRECT) {
+ 		LOG_DBG("TX mode %d not supported", mode);
+@@ -558,6 +750,9 @@ static int b91_tx(const struct device *dev,
+ 	/* wait for tx done */
+ 	status = k_sem_take(&b91->tx_wait, K_MSEC(B91_TX_WAIT_TIME_MS));
+ 	if (status != 0) {
++#if defined(CONFIG_BT_HCI_B91_CTLR_OPEN)
++		diag_tx_to++;
++#endif
+ 		rf_set_rxmode();
+ 		return -EIO;
+ 	}
+-- 
+2.43.0
+

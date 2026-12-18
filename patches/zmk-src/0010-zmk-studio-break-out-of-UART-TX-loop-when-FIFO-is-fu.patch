@@ -1,0 +1,26 @@
+From 17e83c628a3c1484bf36988c09eed935f6fcfa8e Mon Sep 17 00:00:00 2001
+From: rainy75 build <build@localhost>
+Date: Thu, 17 Dec 2026 19:14:04 +0100
+Subject: [PATCH] zmk: studio: break out of UART TX loop when FIFO is full
+
+---
+ app/src/studio/uart_rpc_transport.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/app/src/studio/uart_rpc_transport.c b/app/src/studio/uart_rpc_transport.c
+index ca2e66f..aa852d6 100644
+--- a/app/src/studio/uart_rpc_transport.c
++++ b/app/src/studio/uart_rpc_transport.c
+@@ -145,6 +145,9 @@ static void serial_cb(const struct device *dev, void *user_data) {
+             int sent = uart_fifo_fill(uart_dev, buf, claim_len);
+ 
+             ring_buf_get_finish(tx_buf, MAX(sent, 0));
++            if (sent <= 0) {
++                break;
++            }
+         }
+     }
+ }
+-- 
+2.43.0
+

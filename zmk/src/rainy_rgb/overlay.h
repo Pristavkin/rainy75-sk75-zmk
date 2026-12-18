@@ -32,6 +32,19 @@ void rrgb_overlay_set_rf24g(uint8_t state, uint32_t tick);
 void rrgb_overlay_clear_rf24g_usb(void);
 #endif
 
+#ifdef CONFIG_ZMK_OPENTHREAD
+/* OpenThread 1.3 SED status on ^ (pos 15 when --rf24g is also built, else F4):
+ *   OFF      = inactive
+ *   JOINING  = blinking cyan (~4 Hz)
+ *   ATTACHED = solid cyan (always visible while Thread owns the radio & on Fn) */
+enum rrgb_ot_state {
+    RRGB_OT_OFF = 0,
+    RRGB_OT_JOINING = 1,
+    RRGB_OT_ATTACHED = 2,
+};
+void rrgb_overlay_set_ot(uint8_t state);
+#endif
+
 /* --- Indicator settings (config/cfg_table.c pushes them from the settings
  * registry; the defaults named here also hold without CONFIG_RAINY75_CONFIG) */
 enum rrgb_caps_style { RRGB_CAPS_KEY = 0, RRGB_CAPS_TINT = 1, RRGB_CAPS_OFF = 2 };

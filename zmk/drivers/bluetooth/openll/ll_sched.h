@@ -31,8 +31,8 @@ void ll_sched_guard_cancel(void);
 /* Before SoC poweroff (device only): drop both slots, mask the stimer compare
  * IRQ and its PLIC line. Irq-lock safe, no re-enable path. */
 void ll_sched_quiesce(void);
-#ifdef CONFIG_RAINY75_RF_24G
-/* Pause/resume stimer alarms while 2.4 GHz mode owns the radio. */
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
+/* Pause/resume stimer alarms while 2.4 GHz or OpenThread owns the radio. */
 void ll_sched_pause(void);
 void ll_sched_resume(void);
 #endif

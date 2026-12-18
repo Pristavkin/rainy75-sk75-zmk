@@ -3,6 +3,7 @@ rsource "drivers/bluetooth/Kconfig"
 rsource "drivers/led_strip/Kconfig"
 rsource "drivers/sensor/Kconfig"
 rsource "drivers/watchdog/Kconfig"
+rsource "src/openthread/Kconfig"
 
 config BOOT_DIAG
 	bool "Boot diagnostic (.noinit SRAM buffer for SWS debug)"

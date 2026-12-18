@@ -1,0 +1,15 @@
+/* Enable Telink B91 IEEE 802.15.4 radio + hardware TRNG (&matter_btn comes from zmk_openthread.dtsi) */
+/ {
+	chosen {
+		zephyr,ieee802154 = &ieee802154;
+		zephyr,entropy = &trng0;
+	};
+};
+
+&ieee802154 {
+	status = "okay";
+};
+
+&trng0 {
+	status = "okay";
+};

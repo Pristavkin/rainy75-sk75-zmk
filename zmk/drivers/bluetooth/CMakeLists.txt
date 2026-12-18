@@ -26,8 +26,10 @@ if(CONFIG_BT_HCI_B91_CTLR_OPEN)
     openll/ll_llcp.c
     openll/ll_flash.c
     openll/ll_flash_wrap.c
-    ${B91_DRV}/rf.c
   )
+  if(NOT CONFIG_IEEE802154_TELINK_B91)
+    zephyr_library_sources(${B91_DRV}/rf.c)
+  endif()
   # Flash window (openll/ll_flash.h): every hal flash erase/write runs with
   # interrupts off; ll_flash_wrap.c wraps them so the radio is idle meanwhile.
   zephyr_ld_options(

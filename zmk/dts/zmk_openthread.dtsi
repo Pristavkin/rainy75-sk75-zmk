@@ -1,0 +1,13 @@
+/* OpenThread / Matter 1.3 Generic Switch behavior (&matter_btn 0..12)
+ *   &matter_btn 0     : Toggle Thread <-> BLE radio mode
+ *   &matter_btn 1..12 : Emit Matter Switch Cluster (0x003B) events over Thread UDP
+ */
+/ {
+	behaviors {
+		matter_btn: behavior_matter_btn {
+			compatible = "zmk,behavior-matter-btn";
+			#binding-cells = <1>;
+			display-name = "Matter Switch";
+		};
+	};
+};

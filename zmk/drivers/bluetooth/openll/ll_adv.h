@@ -84,8 +84,8 @@ void ll_adv_get_stats(struct ll_adv_stats *s);
 void ll_adv_radio_evt(enum ll_radio_evt evt, const uint8_t *pdu, uint8_t len,
 		      uint32_t end_tick);
 
-#ifdef CONFIG_RAINY75_RF_24G
-/* Notify advertising state machine when radio is paused/resumed for 2.4 GHz */
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
+/* Notify advertising state machine when radio is paused/resumed for 2.4 GHz or Thread */
 void ll_adv_on_radio_pause(void);
 void ll_adv_on_radio_resume(void);
 #endif

@@ -28,14 +28,14 @@ struct slot {
 };
 
 static struct slot slots[SLOT_N];
-#ifdef CONFIG_RAINY75_RF_24G
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
 static bool sched_paused;
 #endif
 
 /* irq locked. Program the compare for the earliest pending slot. */
 static void program(void)
 {
-#ifdef CONFIG_RAINY75_RF_24G
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
 	if (sched_paused) {
 		stimer_clr_irq_mask(FLD_SYSTEM_IRQ);
 		return;
@@ -125,7 +125,7 @@ void ll_sched_quiesce(void)
 	irq_unlock(key);
 }
 
-#ifdef CONFIG_RAINY75_RF_24G
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
 void ll_sched_pause(void)
 {
 	unsigned int key = irq_lock();

@@ -15,6 +15,13 @@
 #define RF24G_POS         4   /* F4: 2.4 GHz dongle status (green / blinking green) */
 #define RF24G_SHOW_FRAMES 75  /* 1.5 s confirmation flash at 50 FPS */
 #endif
+#ifdef CONFIG_ZMK_OPENTHREAD
+#ifdef CONFIG_RAINY75_RF_24G
+#define OT_POS           15   /* ^ (GRAVE, left of '1'): Thread status (cyan) */
+#else
+#define OT_POS            4   /* F4: Thread status when built without --rf24g */
+#endif
+#endif
 
 /* BLE status keys (ble_status.h), keymap positions. KEYMAP-COUPLED:
  * F1..F3 = &bt_sel_ble 0..2, F4 = &out OUT_TOG on the Fn layer; the number
@@ -38,6 +45,9 @@ static volatile uint8_t  s_rf24g; /* enum rrgb_rf24g_state */
 static volatile uint32_t s_rf24g_until;
 static volatile bool     s_rf24g_was_active; /* F4 shows USB-orange after leaving 2.4 GHz -> USB */
 static volatile uint32_t s_rf24g_usb_until;
+#endif
+#ifdef CONFIG_ZMK_OPENTHREAD
+static volatile uint8_t  s_ot;    /* enum rrgb_ot_state */
 #endif
 
 /* Indicator settings (rrgb_overlay_set_*): written by the settings path
@@ -85,6 +95,9 @@ void rrgb_overlay_init(bool ble) {
     s_rf24g_until = 0;
     s_rf24g_was_active = false;
     s_rf24g_usb_until = 0;
+#endif
+#ifdef CONFIG_ZMK_OPENTHREAD
+    s_ot = RRGB_OT_OFF;
 #endif
 }
 
@@ -171,6 +184,11 @@ static bool rf24g_usb_owns(void) {
 #endif
 
 bool rrgb_overlay_suppress_effect(uint32_t tick) {
+#ifdef CONFIG_ZMK_OPENTHREAD
+    if (s_ot != RRGB_OT_OFF) {
+        return false;
+    }
+#endif
 #ifdef CONFIG_RAINY75_RF_24G
     return (s_rf24g == RRGB_RF24G_OFF) && !rf24g_usb_owns() && s_ble &&
            rrgb_ble_suppress_effect(tick);
@@ -244,7 +262,18 @@ static bool rf24g_shown(uint32_t tick) {
 }
 #endif
 
+#ifdef CONFIG_ZMK_OPENTHREAD
+void rrgb_overlay_set_ot(uint8_t state) {
+    s_ot = state;
+}
+#endif
+
 bool rrgb_overlay_active(uint32_t tick) {
+#ifdef CONFIG_ZMK_OPENTHREAD
+    if (s_ot != RRGB_OT_OFF) {
+        return true;
+    }
+#endif
 #ifdef CONFIG_RAINY75_RF_24G
     return caps_key_shown() || fn_overview() || (tick < s_bat_until) ||
            ((s_rf24g == RRGB_RF24G_OFF) && !rf24g_usb_owns() && s_ble &&
@@ -297,10 +326,14 @@ void rrgb_overlay_render(struct rrgb *px, uint16_t n, uint32_t tick, uint8_t tin
         }
     }
 #ifdef CONFIG_RAINY75_RF_24G
-    /* 4. BLE status: suppressed while 2.4 GHz owns the radio OR while F4 owns
+    /* 4. BLE status: suppressed while 2.4 GHz or OpenThread owns the radio OR while F4 owns
      *    the USB-orange indicator after leaving 2.4 GHz -> USB, so F1..F3 and F4
      *    can never both light orange at the same time. */
-    if (s_ble && s_rf24g == RRGB_RF24G_OFF && !rf24g_usb_owns()) {
+    if (s_ble && s_rf24g == RRGB_RF24G_OFF && !rf24g_usb_owns()
+#ifdef CONFIG_ZMK_OPENTHREAD
+        && s_ot == RRGB_OT_OFF
+#endif
+        ) {
         (void)rrgb_ble_render(px, n, tick);
     }
     /* 5. 2.4 GHz dongle status on F4: solid green when active (Fn held or
@@ -319,8 +352,23 @@ void rrgb_overlay_render(struct rrgb *px, uint16_t n, uint32_t tick, uint8_t tin
     /* 4. BLE status, LAST: F1..F4 replace the Fn white with the slot/output
      * colours, and the passkey guidance wins over the battery gauge on the
      * number row. It paints only the keys it owns. */
-    if (s_ble) {
+    if (s_ble
+#ifdef CONFIG_ZMK_OPENTHREAD
+        && s_ot == RRGB_OT_OFF
+#endif
+        ) {
         (void)rrgb_ble_render(px, n, tick);
+    }
+#endif
+#ifdef CONFIG_ZMK_OPENTHREAD
+    /* 6. OpenThread status on ^ (pos 15, or F4 without --rf24g):
+     *    blinking cyan while joining, solid cyan while attached as child. */
+    if (s_ot == RRGB_OT_JOINING) {
+        struct rrgb c = ((tick / 6) & 1) ? (struct rrgb){0, 220, 255}
+                                         : (struct rrgb){0, 0, 0};
+        set_pos(px, n, OT_POS, c);
+    } else if (s_ot == RRGB_OT_ATTACHED) {
+        set_pos(px, n, OT_POS, (struct rrgb){0, 220, 255});
     }
 #endif
 }

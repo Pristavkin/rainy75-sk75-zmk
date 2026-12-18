@@ -40,6 +40,9 @@
 #include "ll_radio.h"
 #include "ll_conn.h"
 #endif
+#if IS_ENABLED(CONFIG_ZMK_OPENTHREAD)
+#include "../openthread/ot_app.h"
+#endif
 #if IS_ENABLED(CONFIG_RAINY_RGB)
 #include "rainy_rgb/ble_status.h"
 #include "rainy_rgb/engine.h"
@@ -486,6 +489,11 @@ int rf24g_set_enabled(bool enable)
 		LOG_INF("Switching radio to 2.4 GHz dongle mode (1000 Hz)");
 		g_restore_enabled = false;
 		k_work_cancel_delayable(&rf24g_restore_work);
+#if IS_ENABLED(CONFIG_ZMK_OPENTHREAD)
+		if (zmk_ot_is_enabled()) {
+			(void)zmk_ot_set_enabled(false);
+		}
+#endif
 		/* Stop BLE advertising/connections and pause openll before taking radio */
 #if IS_ENABLED(CONFIG_BT)
 		quiesce_ble_host();
@@ -603,13 +611,23 @@ int __wrap_zmk_endpoint_set_preferred_transport(enum zmk_transport transport)
 		}
 #endif
 	}
+	if (transport == ZMK_TRANSPORT_BLE) {
+#if IS_ENABLED(CONFIG_ZMK_OPENTHREAD)
+		if (zmk_ot_is_enabled()) {
+			(void)zmk_ot_set_enabled(false);
+		}
+#endif
+	}
 	return __real_zmk_endpoint_set_preferred_transport(transport);
 }
 
 static bool usb_host_ready(void)
 {
 #if IS_ENABLED(CONFIG_ZMK_USB)
-	return zmk_usb_is_hid_ready() && zmk_usb_get_status() != USB_DC_SUSPEND;
+	/* Allow switching back to USB whenever USB HID was enumerated (even if Windows
+	 * USB Selective Suspend put the idle bus into USB_DC_SUSPEND while typing on BLE;
+	 * ZMK's remote-wakeup patch wakes the bus automatically on the next keypress). */
+	return zmk_usb_is_hid_ready();
 #else
 	return false;
 #endif
@@ -688,6 +706,11 @@ int rf24g_cycle_output(void)
 	}
 	if (ble_ok) {
 		LOG_INF("Output cycle: USB -> BLE");
+#if IS_ENABLED(CONFIG_ZMK_OPENTHREAD)
+		if (zmk_ot_is_enabled()) {
+			(void)zmk_ot_set_enabled(false);
+		}
+#endif
 		return __real_zmk_endpoint_set_preferred_transport(ZMK_TRANSPORT_BLE);
 	}
 	LOG_INF("Output cycle: staying on USB (neither 2.4G nor BLE paired)");

@@ -156,6 +156,18 @@ patches:
       cdc_acm (legacy): set the Call Management bDataInterface when a CDC ACM function is
       renumbered; a second port (ZMK Studio, interfaces 3/4) pointed at data interface 1.
 
+  - path: zephyr/0013-ieee802154-b91-share-RF-IRQ-15-with-openll.patch
+    sha256sum: 76ed59b8fdcd822fa612231382437516fc8ec5a1a8fdceca1a924f08d69c20f6
+    module: zephyr
+    author: jfiedelak
+    email: build@localhost
+    date: 2026-12-17
+    upstreamable: false
+    apply-command: git -c "user.name=rainy75 build" -c user.email=build@localhost am --3way
+    comments: >-
+      Share B91 PLIC RF IRQ 15 between openll BLE controller and ieee802154_b91 driver
+      via runtime radio handoff (ieee802154_b91_radio_acquire/release).
+
   # --- bootloader/mcuboot ---
   - path: mcuboot/0001-b91-riscv-boot-fixes.patch
     sha256sum: 7805e148536a9981e5c657815755d89b3570843c396f73638b798ef5e6e45bd9
@@ -282,3 +294,15 @@ patches:
     comments: >-
       Omit zero-size slots from Studio layouts and translate binding reads and edits
       consistently while retaining the original stored position indices.
+
+  - path: zmk-src/0010-zmk-studio-break-out-of-UART-TX-loop-when-FIFO-is-fu.patch
+    sha256sum: e3f6d47ff62c5bef0815c9e9a5d0b3e8be16ee7dedf7ebf22bde63f975e1254a
+    module: zmk-src
+    author: jfiedelak
+    email: build@localhost
+    date: 2026-12-17
+    upstreamable: true
+    apply-command: git -c "user.name=rainy75 build" -c user.email=build@localhost am --3way
+    comments: >-
+      Break out of UART RPC TX loop when uart_fifo_fill() returns 0 (full CDC-ACM TX ringbuf)
+      instead of spinning forever inside the USB workqueue/ISR.

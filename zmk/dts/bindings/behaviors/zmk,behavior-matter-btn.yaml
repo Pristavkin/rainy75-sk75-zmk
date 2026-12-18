@@ -1,0 +1,5 @@
+description: Matter Generic Switch virtual button behavior (&matter_btn 1..12)
+
+compatible: "zmk,behavior-matter-btn"
+
+include: one_param.yaml

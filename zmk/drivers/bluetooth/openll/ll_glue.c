@@ -1198,7 +1198,7 @@ static void report_stats(struct ll_radio_stats *last, struct ll_conn_stats *last
 			st.tx2rx, st.rx_ok, st.rx_crc, st.rx_timeout, st.rsp_tx, st.rsp_late);
 	}
 	if (ll_adv_is_enabled() && st.tx2rx == last->tx2rx
-#ifdef CONFIG_RAINY75_RF_24G
+#if defined(CONFIG_RAINY75_RF_24G) || defined(CONFIG_ZMK_OPENTHREAD)
 	    && !ll_radio_is_paused()
 #endif
 	    ) {

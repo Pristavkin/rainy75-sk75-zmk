@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build ZMK firmware for Rainy 75 Pro / Womier SK75
-# Usage: ./build.sh [-p] [-v] [-m] [-c] [-o] [-b] [-a] [--rainy75 | --sk75] (--iso | --ansi) [--blob | --privacy] [--rf24g] [--test-image]
+# Usage: ./build.sh [-p] [-v] [-m] [-c] [-o] [-b] [-a] [--rainy75 | --sk75] (--iso | --ansi) [--blob | --privacy] [--rf24g] [--openthread] [--test-image]
 #   -p  pristine build (clean rebuild)
 #   -v  verbose output
 #   -m  build MCUboot bootloader
@@ -49,7 +49,10 @@ APP_CONF="$(pwd)/conf/app.conf"
 USE_BLOB=0            # set by --blob (default: open controller)
 USE_PRIVACY=0         # set by --privacy (refused with --blob)
 USE_TEST_IMAGE=0      # set by --test-image
-USE_RF24G=0           # set by --rf24g (experimental 2.4 GHz dongle transport)
+USE_RF24G=0           # set by --rf24g (2.4 GHz dongle transport)
+USE_OPENTHREAD=0      # set by --openthread (experimental Thread 1.3 SED + Home Assistant buttons)
+EXTRA_OVERLAYS=""
+EXTRA_MODULES=""
 BUILD_DIR="${BUILD_DIR:-build}"   # app build directory
 
 # ── Apply upstream patches if needed ──────────────────────────
@@ -246,11 +249,12 @@ ARGS=(); for a in "$@"; do case "$a" in
     --privacy)  ARGS+=("-Y");;
     --test-image) ARGS+=("-T");;
     --rf24g)    ARGS+=("-R");;
+    --openthread) ARGS+=("-E");;
     *)          ARGS+=("$a");;
 esac; done
 set -- "${ARGS[@]}"
 
-while getopts "pvmcobaNKIASOYBTR" opt; do
+while getopts "pvmcobaNKIASOYBTRE" opt; do
     case $opt in
         p) PRISTINE="-p" ;;
         v) VERBOSE_CMAKE="-DCMAKE_VERBOSE_MAKEFILE=ON" ;;
@@ -269,7 +273,8 @@ while getopts "pvmcobaNKIASOYBTR" opt; do
         Y) USE_PRIVACY=1 ;;
         T) USE_TEST_IMAGE=1 ;;
         R) USE_RF24G=1 ;;
-        *) echo "Usage: $0 [-p] [-v] [-m] [-c] [-o] [-b] [-a] [--rainy75 | --sk75] (--iso | --ansi) [--blob | --privacy] [--rf24g] [--test-image]"; exit 1 ;;
+        E) USE_OPENTHREAD=1 ;;
+        *) echo "Usage: $0 [-p] [-v] [-m] [-c] [-o] [-b] [-a] [--rainy75 | --sk75] (--iso | --ansi) [--blob | --privacy] [--rf24g] [--openthread] [--test-image]"; exit 1 ;;
     esac
 done
 
@@ -329,6 +334,16 @@ if [ "$USE_RF24G" -eq 1 ]; then
         EXTRA_CMAKE_FLAGS="$EXTRA_CMAKE_FLAGS -DCONFIG_RAINY75_RF_24G_DEFAULT_PAIR_ID=$RF24G_PAIR_ID"
     fi
 fi
+if [ "$USE_OPENTHREAD" -eq 1 ]; then
+    if [ "$USE_BLOB" -eq 1 ]; then
+        echo "Error: --openthread requires the open BLE controller (cannot be combined with --blob)." >&2
+        exit 1
+    fi
+    APP_CONF="$APP_CONF;$(pwd)/conf/openthread.conf"
+    DTS_DEFINES="$DTS_DEFINES -DZMK_OPENTHREAD_KEYMAP"
+    EXTRA_OVERLAYS=";""$(pwd)/conf/openthread.overlay"
+    EXTRA_MODULES=";""$(pwd)/modules/lib/openthread"
+fi
 
 # ── Fetch the (non-redistributable) Telink BLE blob, only for --blob ──
 # MCUboot, the bridge (CONFIG_BT=n) and the default open app build do not link it.
@@ -386,13 +401,26 @@ if [ "$BUILD_APP" -eq 1 ]; then
     fi
     west build $PRISTINE -b rainy75 -d "$BUILD_DIR" zmk-src/app -- \
         -DZMK_CONFIG="$(pwd)/zmk/boards/rainy75" \
-        -DZMK_EXTRA_MODULES="$(pwd)/zmk" \
+        -DZMK_EXTRA_MODULES="$(pwd)/zmk${EXTRA_MODULES}" \
         -DEXTRA_CONF_FILE="$APP_CONF" \
-        -DEXTRA_DTC_OVERLAY_FILE="$(pwd)/zmk/boards/rainy75/rainy75.keymap;$(pwd)/conf/mcumgr.overlay;$(pwd)/conf/studio-usb.overlay" \
+        -DEXTRA_DTC_OVERLAY_FILE="$(pwd)/zmk/boards/rainy75/rainy75.keymap;$(pwd)/conf/mcumgr.overlay;$(pwd)/conf/studio-usb.overlay${EXTRA_OVERLAYS}" \
         "${DTS_CPP_ARG[@]}" \
         "${FW_VERSION_ARG[@]}" \
         $EXTRA_CMAKE_FLAGS \
         $VERBOSE_CMAKE
+
+    # Safety rule: every signed app image MUST fit MCUboot swap-using-move inside
+    # the 448 KB slot (458 752 B minus 1 move sector + trailer => <= 450 560 B / 440 KB,
+    # keeping combined.bin <= 504 KB for WebFlasher). Never ship an oversized build.
+    APP_MAX_SIGNED=450560
+    if [ -f "$BUILD_DIR/zephyr/zmk.signed.bin" ]; then
+        SIGNED_SIZE=$(wc -c < "$BUILD_DIR/zephyr/zmk.signed.bin" | tr -d ' ')
+        echo "Signed app binary: $SIGNED_SIZE bytes (max $APP_MAX_SIGNED for MCUboot swap-using-move)"
+        if [ "$SIGNED_SIZE" -gt "$APP_MAX_SIGNED" ]; then
+            echo "ERROR: Signed app ($SIGNED_SIZE B) exceeds MCUboot swap-using-move limit ($APP_MAX_SIGNED B)!" >&2
+            exit 1
+        fi
+    fi
 fi
 
 # ── Combined image ─────────────────────────────────────────────
