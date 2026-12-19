@@ -19,6 +19,7 @@ Photos used by the README and the docs. Compressed (~1500 px, stripped of EXIF/G
 | `pcb-leds.jpg` | [teardown](../teardown.md) | Per-key LEDs + hot-swap sockets close-up. |
 | `daughterboard-usb.jpg` | [teardown](../teardown.md) | USB-C + battery daughterboard (USB1, PH1/PH2, CON2). |
 | `sk75-hero.jpg` | [README](../../README.md) | Womier SK75 ISO-DE running ZMK (RGB on, wireless ON/OFF switch visible under CapsLock). |
+| `sk75-ansi.jpg` | [SK75 ANSI](../sk75-ansi.md) | Womier SK75 ANSI, keycaps on: `Fn` and `Ctrl` right of Space. |
 | `webflasher.png` | [README](../../README.md) | TLSR9511 WebFlasher showing automatic GitHub Release selection. |
 | `config-page.png` | [README](../../README.md) | Web Settings Configurator showing RGB, sleep, 2.4 GHz dongle status and live battery voltage. |
 | `zmk-studio-base.png` | [README](../../README.md) | ZMK Studio Base layer for the 82-key Womier SK75 ISO-DE. |

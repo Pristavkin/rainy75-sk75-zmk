@@ -203,7 +203,7 @@ config RAINY_RGB_SK75_ANSI_LEDMAP
 	  The Womier SK75 ANSI PCB has 81 physical WS2812 LEDs (0..80):
 	  it omits both the ISO <> (NUBS) key (pos 60) and RC(5,9) right of Space
 	  in the SK75 DTS transform, so pos 61..76 map to LEDs 60..75 and
-	  pos 77..81 (AltGr/Fn/Left/Down/Right) map to LEDs 76..80.
+	  pos 77..81 (Fn/RCtrl/Left/Down/Right) map to LEDs 76..80.
 	  Set automatically by ./build.sh --sk75 --ansi.
 
 endchoice

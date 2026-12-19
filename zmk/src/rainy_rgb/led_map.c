@@ -37,7 +37,7 @@ static const uint8_t pos_to_led[RRGB_N] = {
 /* Womier SK75 ANSI strip (81 physical keys / 81 LEDs):
  * Omits the ISO <> (NUBS) key at pos 60 (parked on LShift's LED 59) AND omits
  * RC(5,9) right of Space in the SK75 DTS transform, so pos 61..76 map to
- * LEDs 60..75 and pos 77..81 (AltGr/Fn/Left/Down/Right) map to LEDs 76..80.
+ * LEDs 60..75 and pos 77..81 (Fn/RCtrl/Left/Down/Right) map to LEDs 76..80.
  * Unused slot 82 parks safely on led 80. */
 static const uint8_t pos_to_led[RRGB_N] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
@@ -104,7 +104,7 @@ static const struct led_xy led_positions[RRGB_N] = {
 /* Womier SK75 ANSI strip (81 physical keys / 81 LEDs):
  * Omits the ISO <> (NUBS) key at pos 60 (parked on LShift's LED 59) AND omits
  * RC(5,9) right of Space in the SK75 DTS transform, so pos 61..76 map to
- * LEDs 60..75 and pos 77..81 (AltGr/Fn/Left/Down/Right) map to LEDs 76..80.
+ * LEDs 60..75 and pos 77..81 (Fn/RCtrl/Left/Down/Right) map to LEDs 76..80.
  * Unused slot 82 parks safely on led 80. */
 static const uint8_t pos_to_led[RRGB_N] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
