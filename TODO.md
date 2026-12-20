@@ -77,9 +77,9 @@ Sammel-Liste für kleine Fixes, UX-Verbesserungen und Ideen, damit wir nicht fü
 - [ ] **Liste potenziell kompatibler TLSR9511-/Evision-Tastaturen (Discoverability / Google-Suche):** Online recherchieren, welche weiteren Tastaturen auf derselben Telink-TLSR9511-/B91- + Evision-(`320F:5055` / `320F:5088`)-Basis aufbauen, und diese als eigene Übersicht (mit klarem Status „verifiziert“ vs. „potenziell kompatibel / ungetestet“) in `README.md` / `docs/` auflisten, damit Besitzer dieser Boards das Repository über die Suche finden.
 - [ ] **Weitere TLSR9511-Boards & Layouts:** Dank orthogonaler Build-Flags (`--rainy75`/`--sk75` + `--iso`/`--ansi` + `--rf24g`) bei Bedarf neue Boards ergänzen.
 - [ ] **Hardware-Verifikation offener Targets:**
-  - [x] Rainy 75 Pro ANSI + 2,4 GHz Dongle (`--rainy75 --ansi --rf24g`): Community-getestet (`Fn+F4`-Pairing + alle Tasten über Original-Dongle `320F:5088` bestätigt von `@cynagenautes` in [PR #64](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7760236121))
+  - [x] Rainy 75 Pro ANSI + 2,4 GHz Dongle (`--rainy75 --ansi --rf24g`): Community-getestet (`Fn+F4`-Pairing + alle Tasten über Original-Dongle `320F:5088` von `@cynagenautes` & voller WebFlasher-First-Time-Install + Deep Sleep + `.exe`-Restore von `@amcnutt1996` in [PR #64](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7894653267))
   - [ ] Rainy 75 Pro ISO-DE + 2,4 GHz Dongle (`--rainy75 --iso --rf24g`)
-  - [ ] Womier SK75 ANSI (`--sk75 --ansi` / `--rf24g`)
+  - [x] Womier SK75 ANSI (`--sk75 --ansi` / `--rf24g`): Community-getestet & `Fn`/`RCtrl`-Fix von `@Pristavkin` ([PR #1](https://github.com/jfiedelak/rainy75-sk75-zmk/pull/1))
 - [ ] **Optionales NKRO unter Windows (Upstream [PR #61](https://github.com/scholzri/rainy75-zmk/pull/61)):** Falls Compact NKRO (`>6` Tasten gleichzeitig) angeboten werden soll, Patch `0010-zmk-b91-usb-nkro-short-packet.patch` übernehmen (verhindert Windows Code 10 bei 96-Byte-Deskriptor).
 - [ ] **Live Keyboard Settings (mcumgr Group 67):** Ggf. weitere optionale 2,4-GHz-Aktionen (z. B. Pairing-Trigger / Pair-Reset).
 - [ ] **BLE-Maus-Host / KVM-Passthrough (z. B. Logitech M720 über ZMK-Profile umschalten):**
