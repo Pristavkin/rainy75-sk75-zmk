@@ -68,7 +68,8 @@
 			RC(3,14) RC(3,15)
 			RC(4,0) RC(4,1) RC(4,2) RC(4,3) RC(4,4) RC(4,5) RC(4,6) RC(4,7) RC(4,8) RC(4,9) RC(4,10) RC(4,11)           RC(4,13) RC(4,14)
 #ifdef SK75_BOARD
-			/* SK75: 2 modifiers right of Space: AltGr @ RC(5,10), Fn @ RC(5,11) (RC(5,9) omitted) */
+			/* SK75: 2 keys right of Space at RC(5,10), RC(5,11); RC(5,9) is not populated.
+			 * ISO-DE: AltGr, Fn. ANSI: Fn, RCtrl. */
 			RC(5,0) RC(5,1) RC(5,2)                                         RC(5,8)          RC(5,10) RC(5,11)           RC(5,13) RC(5,14) RC(5,15)
 #else
 			RC(5,0) RC(5,1) RC(5,2)                                         RC(5,8) RC(5,9)  RC(5,10) RC(5,11)           RC(5,13) RC(5,14) RC(5,15)
@@ -180,7 +181,10 @@
 		    , <&key_physical_attrs 130 100  130  510       0     0     0>  /* GUI */
 		    , <&key_physical_attrs 130 100  260  510       0     0     0>  /* ALT */
 		    , <&key_physical_attrs 620 100  390  510       0     0     0>  /* SPC */
-#ifdef SK75_BOARD
+#if defined(SK75_BOARD) && defined(RAINY75_ANSI)
+		    , <&key_physical_attrs 150 100 1010  510       0     0     0>  /* Fn */
+		    , <&key_physical_attrs 150 100 1160  510       0     0     0>  /* RCTL */
+#elif defined(SK75_BOARD)
 		    , <&key_physical_attrs 150 100 1010  510       0     0     0>  /* AltGr */
 		    , <&key_physical_attrs 150 100 1160  510       0     0     0>  /* Fn */
 #else

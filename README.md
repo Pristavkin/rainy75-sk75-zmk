@@ -1,8 +1,8 @@
-# Womier SK75 ISO-DE & Rainy 75 Pro — Open ZMK Firmware (2.4 GHz + BLE + USB + OpenThread + WebFlasher)
+# Womier SK75 (ISO-DE & ANSI) & Rainy 75 Pro — Open ZMK Firmware (2.4 GHz + BLE + USB + OpenThread + WebFlasher)
 
 Open-source **[ZMK](https://zmk.dev) firmware** for Telink TLSR9511 (B91, RISC-V) keyboards —
 extended from **[`scholzri/rainy75-zmk`](https://github.com/scholzri/rainy75-zmk)** with:
-- **Womier SK75** board target (`--sk75 --iso` / `--sk75 --ansi`, 82/81 keys & LEDs; `--sk75-iso` alias)
+- **Womier SK75** board target (`--sk75 --iso` / `--sk75 --ansi`, 82/81 keys & LEDs; `--sk75-iso` alias; ANSI: [docs/sk75-ansi.md](docs/sk75-ansi.md))
 - **Clean-room 2.4 GHz Evision USB dongle** support (`--rf24g`, 1000 Hz, zero proprietary blobs, live `Fn+F4` pairing — available for both Rainy 75 Pro and Womier SK75, ISO & ANSI)
 - **OpenThread 1.3 + Home Assistant Smart-Home Integration (`--openthread`, Testing):** Turn your mechanical keyboard into a native **12-button Thread smart-home multi-switch** inside Home Assistant — **no MQTT, no cloud**, alongside USB, all 3 BLE profiles, 2.4 GHz dongle, ZMK Studio & all 12 RGB effects!
 - **ZMK Studio UX** enhancements (`RGB & Battery`, `Profile 1..3`, `2.4GHz Output`, `Matter/Thread Switch`, 4 configurable layers)
@@ -21,7 +21,12 @@ extended from **[`scholzri/rainy75-zmk`](https://github.com/scholzri/rainy75-zmk
 > ### ⚠️ Warning — Flash at Your Own Risk & Hardware Test Status
 >
 > - **Flashing firmware can brick your keyboard.** This is unofficial, community open-source firmware provided **AS-IS with NO WARRANTY** (see [LICENSE](LICENSE)). Always download and keep a **backup of your stock firmware** before flashing. A failed or wrong flash can render the keyboard unresponsive, requiring hardware recovery via the **SWS** pads with a Telink burning board ([recovery guide](docs/recovery.md)). **Proceed strictly at your own risk.**
-> - **Hardware test status:** In this fork, **Womier SK75 ISO-DE + 2.4 GHz (`--sk75 --iso --rf24g`)** is fully hardware-verified end-to-end, and **Rainy 75 Pro ANSI + 2.4 GHz (`--rainy75 --ansi --rf24g`)** has been **community-tested** with the stock `320F:5088` dongle ([PR #64 test report](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7760236121)). Rainy 75 Pro ISO/ANSI USB+BLE targets are inherited from upstream (`scholzri/rainy75-zmk`); **SK75 ANSI** and **Rainy 75 Pro ISO + 2.4 GHz** are compiled by CI but not yet hardware-tested.
+> - **Hardware test status:** In this fork:
+>   - **Womier SK75 ISO-DE + 2.4 GHz (`--sk75 --iso --rf24g`)** is fully hardware-verified end-to-end.
+>   - **Womier SK75 ANSI (`--sk75 --ansi`, with and without `--rf24g`)** has been **community-tested** over USB, BLE and the 2.4 GHz dongle.
+>   - **Rainy 75 Pro ANSI + 2.4 GHz (`--rainy75 --ansi --rf24g`)** has been **community-tested** with the stock `320F:5088` dongle ([PR #64 test report](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7760236121)).
+>   - Rainy 75 Pro ISO/ANSI USB+BLE targets are inherited from upstream (`scholzri/rainy75-zmk`).
+>   - **Rainy 75 Pro ISO + 2.4 GHz** is compiled by CI but not yet hardware-tested.
 > - **Not affiliated** with or endorsed by **Womier**, **Wobkey**, **Telink**, or **Evision**.
 
 ---
@@ -107,8 +112,8 @@ Full setup guide & troubleshooting: **[`ha-integration/README.md`](ha-integratio
 | **Womier SK75 ISO-DE + 2.4 GHz + OpenThread (Testing)** | `--sk75 --iso --rf24g --openthread --test-image` | ✅ | ✅ **Verified** (USB, 3× BLE, 2.4 GHz, Thread 1.3 SED child attach, 12 HA buttons, ZMK Studio, all 12 RGB effects) |
 | **Womier SK75 ISO-DE + 2.4 GHz** | `--sk75 --iso --rf24g` | ✅ | ✅ **Verified** (USB, BLE, 2.4 GHz dongle, RGB, Deep Sleep, ZMK Studio, Web Config, WebFlasher) |
 | **Womier SK75 ISO-DE (USB + BLE)** | `--sk75 --iso` | ✅ | ⚠️ Untested without `--rf24g` (same board/LED map) |
-| **Womier SK75 ANSI + 2.4 GHz** | `--sk75 --ansi --rf24g` | ✅ | ❌ **Not hardware-tested yet** |
-| **Womier SK75 ANSI (USB + BLE)** | `--sk75 --ansi` | ✅ | ❌ **Not hardware-tested yet** |
+| **Womier SK75 ANSI + 2.4 GHz** | `--sk75 --ansi --rf24g` | ✅ | ✅ **Community-tested** (typing over the stock `320F:5088` dongle, USB and BLE, base + Fn layer keymap; updated with `rainy75_dfu.py` as a `--test-image`) |
+| **Womier SK75 ANSI (USB + BLE)** | `--sk75 --ansi` | ✅ | ✅ **Community-tested** (USB and BLE typing, base + Fn layer keymap; installed via the WebFlasher in Chrome on macOS, updated with `rainy75_dfu.py` as a `--test-image`) |
 | **Rainy 75 Pro ISO-DE (USB + BLE)** | `--rainy75 --iso` | ✅ | ℹ️ Upstream-verified in `scholzri/rainy75-zmk` |
 | **Rainy 75 Pro ISO-DE + 2.4 GHz** | `--rainy75 --iso --rf24g` | ✅ | ❌ **Not hardware-tested yet** |
 | **Rainy 75 Pro ANSI (USB + BLE)** | `--rainy75 --ansi` | ✅ | ℹ️ Upstream-verified in `scholzri/rainy75-zmk` |
@@ -121,7 +126,7 @@ Full setup guide & troubleshooting: **[`ha-integration/README.md`](ha-integratio
 | Property | Womier SK75 ISO-DE (`--sk75-iso`) | Rainy 75 Pro ISO / ANSI (`--iso` / `--ansi`) |
 |---|---|---|
 | MCU | Telink **TLSR9511** (B91, RISC-V, 1 MB Flash / 256 KB SRAM) | Telink **TLSR9511** (B91, RISC-V, 1 MB Flash / 256 KB SRAM) |
-| Keys / WS2812 LEDs | **82 keys / 82 LEDs** (2 right-of-Space mods: `AltGr`, `Fn`) | **83 keys / 83 LEDs** (ISO) · **81 LEDs** (ANSI) |
+| Keys / WS2812 LEDs | **82 keys / 82 LEDs** (2 right-of-Space mods: `AltGr`, `Fn`; SK75 ANSI: 81 keys, `Fn`, `RCtrl`, see [docs/sk75-ansi.md](docs/sk75-ansi.md)) | **83 keys / 83 LEDs** (ISO) · **81 LEDs** (ANSI) |
 | Wireless Switch | Under **CapsLock** keycap (ON/OFF) | Under **CapsLock** keycap (ON/OFF) |
 | Connectivity | USB-C · BLE (3 profiles) · **2.4 GHz Evision dongle (`320F:5088`)** | USB-C · BLE (3 profiles) · optional `--rf24g` |
 | Stock USB VID:PID | `320F:5055` (wired) · `320F:5088` (2.4 GHz dongle) | `320F:5055` |
