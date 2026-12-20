@@ -159,13 +159,14 @@ pre.log {
 
     <div class="step">
       <h3><span class="step-num">2</span> Connect Bridge &amp; Save Stock Backup (Strongly Recommended!)</h3>
-      <p class="help">After Step 1 reboots, the keyboard appears as <strong>ZMK OTA Bridge</strong> (USB <code>1d50:615e</code>). Connect via Web Serial (probes <code>flash_mgmt</code> Group 64 directly) and download a restorable Stock firmware backup (reads the exact <code>TLNK</code> image size from <code>0x0</code>, typically ~160-256 KB, or 256 KB Bank 0) before overwriting flash <code>0x0</code>. Keep this file safe — it lets you restore Stock anytime.</p>
+      <p class="help">After Step 1 reboots, the keyboard appears as <strong>ZMK OTA Bridge</strong> (USB <code>1d50:615e</code>). Connect via Web Serial (probes <code>flash_mgmt</code> Group 64 directly; close other browser tabs using the keyboard's serial port if you see <em>"port is already open"</em>) and download a restorable Stock firmware backup (auto-detects the inactive Stock bank at <code>0x0</code> or <code>0x40000</code> and reads the exact <code>TLNK</code> image size, typically ~115-256 KB — e.g. ~118 KB Rainy 75 Pro, ~120 KB Womier SK75) before overwriting flash <code>0x0</code>. Keep this file safe — it lets you restore Stock anytime.</p>
       <div class="row">
         <button id="btn-br-connect" type="button" class="primary">Connect Bridge (Web Serial)</button>
         <button id="btn-br-backup" type="button" class="primary" disabled>Download Stock Backup (Restorable)</button>
         <button id="btn-br-disc" type="button" hidden>Disconnect</button>
       </div>
       <div id="br-backup-ok" class="banner ok" hidden>Stock backup downloaded! You can now safely proceed to Step 3.</div>
+      <div id="br-backup-warn" class="banner err" hidden></div>
       <label class="check">
         <input id="chk-backup-done" type="checkbox">
         <span>I have saved a Stock firmware backup (downloaded above or already backed up on my PC) and understand flashing is at my own risk.</span>
@@ -297,7 +298,7 @@ pre.log {
 
     <div class="step">
       <h3>Restore Stock or ZMK Combined Firmware (to <code>0x0</code>)</h3>
-      <p class="help"><strong>Where to get a Stock <code>.bin</code>:</strong> Use your <em>Step 2 Stock Backup</em> (from First-Time Install), or pick a vendor USB-OTA <code>.exe</code> directly below (Rainy 75 Pro: Wobkey Wiki; Womier SK75: official Womier Discord). You can also restore any ZMK <code>combined.bin</code> (&lt;= 504 KB).</p>
+      <p class="help"><strong>Where to get a Stock <code>.bin</code>:</strong> Use your <em>Step 2 Stock Backup</em> (from First-Time Install), or pick a vendor USB-OTA <code>.exe</code> directly below (Rainy 75 Pro: Wobkey Wiki; Womier SK75: official Womier Discord — works both from ZMK and directly from the <code>ZMK OTA Bridge</code> state!). You can also restore any ZMK <code>combined.bin</code> (&lt;= 504 KB). If you get <em>"port is already open"</em> on macOS/Windows, close other tabs using the keyboard (Live Settings / Serial Monitor).</p>
       <div class="row">
         <label for="file-restore-fw">Firmware file (<code>.bin</code> or vendor OTA <code>.exe</code>):</label>
         <input id="file-restore-fw" type="file" accept=".bin,.exe">
@@ -787,6 +788,61 @@ pre.log {
     return data.length >= 0x24 && data[0x20] === 0x00 && data[0x21] === 0x4e && data[0x22] === 0x4c && data[0x23] === 0x54;
   }
 
+  /* Telink dual-bank OTA alternates between Bank 0 (0x00000) and Bank 1 (0x40000)
+   * and clears byte 0x20 from 0x4B ('K') to 0x00 on the inactive bank. Probe both
+   * banks so Stock is always found even when the board originally booted from Bank 1. */
+  function pickStockBackupBank(bank0Probe, bank1Probe) {
+    function inspect(offset, probe) {
+      if (!probe || probe.length < 0x28) return null;
+      const copy = new Uint8Array(probe);
+      const cleared = isClearedTlnk(copy);
+      if (cleared) copy[0x20] = 0x4b;
+      const hdr = parseTelinkHeader(copy);
+      if (hdr.hasTlnk && hdr.otaSize >= 0x1000 && hdr.otaSize <= 0x40000) {
+        return { offset, size: hdr.otaSize, cleared, hasTlnk: true };
+      }
+      return null;
+    }
+    const b0 = inspect(0x00000, bank0Probe);
+    const b1 = inspect(0x40000, bank1Probe);
+    if (b0 && b0.cleared && !(b1 && b1.cleared)) return b0;
+    if (b1 && b1.cleared && !(b0 && b0.cleared)) return b1;
+    if (b0 && b1 && b0.cleared && b1.cleared) return b0;
+    if (b0) return b0;
+    if (b1) return b1;
+    return { offset: 0x00000, size: 0x40000, cleared: false, hasTlnk: false };
+  }
+
+  function hasAsciiNeedle(u8, needle) {
+    if (!u8 || !needle || u8.length < needle.length) return false;
+    const nLen = needle.length;
+    const codes = new Uint8Array(nLen);
+    for (let i = 0; i < nLen; i++) codes[i] = needle.charCodeAt(i);
+    outer: for (let i = 0; i <= u8.length - nLen; i++) {
+      if (u8[i] !== codes[0]) continue;
+      for (let j = 1; j < nLen; j++) {
+        if (u8[i + j] !== codes[j]) continue outer;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function detectBridgeImage(data, sha256Hex = "", knownBridgeHashes = []) {
+    const norm = String(sha256Hex || "").trim().toLowerCase();
+    if (norm && Array.isArray(knownBridgeHashes)) {
+      for (const h of knownBridgeHashes) {
+        if (h && String(h).trim().toLowerCase() === norm) {
+          return { isBridge: true, reason: `SHA-256 matches ZMK OTA Bridge (${norm.slice(0, 12)}...)` };
+        }
+      }
+    }
+    if (hasAsciiNeedle(data, "ZMK OTA Bridge") || hasAsciiNeedle(data, "Rainy75 OTA")) {
+      return { isBridge: true, reason: "Image contains ZMK OTA Bridge firmware signature" };
+    }
+    return { isBridge: false, reason: null };
+  }
+
   function repairStockBackup(data) {
     const out = new Uint8Array(data);
     let repaired = false;
@@ -927,7 +983,7 @@ pre.log {
     crc16Xmodem, crc16Telink, crc32Telink, calcPeChecksum, cborEncode, cborDecode, smpFrame, smpParse,
     smpSerialEncode, SerialDecoder, BleDecoder,
     parseMcubootHeader, parseMcubootSlot0Header, calcCombinedBackupSize, validateSettingsBackup,
-    parseTelinkHeader, isClearedTlnk, repairStockBackup, normalizeRestoreImage, calcStagingLayout, buildOtaSegment, hexOf,
+    parseTelinkHeader, isClearedTlnk, pickStockBackupBank, detectBridgeImage, repairStockBackup, normalizeRestoreImage, calcStagingLayout, buildOtaSegment, hexOf,
     extractTlnkFromExe, patchSk75V0104Bin, patchSk75V0104Exe,
     normalizeReleaseCatalog, layoutFamily, connKey, connLabel, resolvePickerState,
   });
@@ -1485,36 +1541,49 @@ pre.log {
   });
 
   /* ---- SHARED GROUP 64 (flash_mgmt) BACKUP & STAGE/VERIFY/COMMIT ---- */
+  async function collectKnownBridgeHashes() {
+    const hashes = [];
+    if (catalog && Array.isArray(catalog.releases)) {
+      for (const r of catalog.releases) {
+        if (r.manifest && r.manifest.bridge && r.manifest.bridge.sha256) {
+          hashes.push(r.manifest.bridge.sha256);
+        }
+      }
+    }
+    if (localBridgeBin) {
+      const h = new Uint8Array(await crypto.subtle.digest("SHA-256", localBridgeBin));
+      hashes.push(F.hexOf(h));
+    }
+    return hashes;
+  }
+
   async function runFlashBackup(sess, progEl, txtEl, wrapEl, stockOnly = false) {
     wrapEl.hidden = false;
+    let baseOff = 0;
     let total = F.FLASH.PROTECTED_START;
     let filename = "tlsr9511_full_flash_backup.bin";
     if (stockOnly) {
-      const h = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: 0, len: 64 }, 5000);
-      if (!h.rc && h.data && h.data.length >= 0x28) {
-        const probe = new Uint8Array(h.data);
-        const cleared = F.isClearedTlnk(probe);
-        if (cleared) probe[0x20] = 0x4b;
-        const hdr = F.parseTelinkHeader(probe);
-        if (hdr.hasTlnk && hdr.otaSize >= 0x1000 && hdr.otaSize <= 0x40000) {
-          total = hdr.otaSize;
-          log(`Detected Stock TLNK image at 0x0 (${total} B${cleared ? ", will auto-restore boot flag 0x20=0x4B" : ""}).`);
-        } else {
-          total = 0x40000;
-          log("Dumping Bank 0 (256 KB) as Stock backup...");
-        }
+      const h0 = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: 0x00000, len: 64 }, 5000);
+      const h1 = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: 0x40000, len: 64 }, 5000);
+      const p0 = (!h0.rc && h0.data) ? new Uint8Array(h0.data) : null;
+      const p1 = (!h1.rc && h1.data) ? new Uint8Array(h1.data) : null;
+      const bank = F.pickStockBackupBank(p0, p1);
+      baseOff = bank.offset;
+      total = bank.size;
+      if (bank.hasTlnk) {
+        log(`Detected Stock TLNK image in Bank ${baseOff === 0 ? 0 : 1} at 0x${baseOff.toString(16).toUpperCase()} (${total} B${bank.cleared ? ", will auto-restore boot flag 0x20=0x4B" : ""}).`);
       } else {
-        total = 0x40000;
+        log("No TLNK header found in Bank 0/1; dumping Bank 0 (256 KB) as Stock backup...");
       }
       filename = "tlsr9511_stock_backup.bin";
     }
     const out = new Uint8Array(total);
     const t0 = performance.now();
-    log(`Reading ${total} B (0x00000..0x${total.toString(16).toUpperCase()}) via flash_mgmt...`);
+    log(`Reading ${total} B (0x${baseOff.toString(16).toUpperCase()}..0x${(baseOff + total).toString(16).toUpperCase()}) via flash_mgmt...`);
     for (let off = 0; off < total; off += F.FLASH.WRITE_CHUNK) {
       const len = Math.min(F.FLASH.WRITE_CHUNK, total - off);
-      const r = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off, len }, 5000);
-      if (r.rc || !r.data) throw new Error(`Read failed at 0x${off.toString(16)}: rc=${r.rc}`);
+      const r = await sess.request(F.SMP.READ, F.SMP.GROUP_FLASH, 2, { off: baseOff + off, len }, 5000);
+      if (r.rc || !r.data) throw new Error(`Read failed at 0x${(baseOff + off).toString(16)}: rc=${r.rc}`);
       out.set(r.data, off);
       if ((off & 0x3fff) === 0 || off + len >= total) {
         const pct = Math.round(((off + len) * 100) / total);
@@ -1527,6 +1596,21 @@ pre.log {
       const rep = F.repairStockBackup(out);
       finalBytes = rep.data;
       if (rep.repaired) log("Restored Telink dual-bank boot flag at 0x20 (0x00 -> 0x4B) so backup is directly bootable.");
+      const actualSha = F.hexOf(new Uint8Array(await crypto.subtle.digest("SHA-256", finalBytes)));
+      const knownHashes = await collectKnownBridgeHashes();
+      const brCheck = F.detectBridgeImage(finalBytes, actualSha, knownHashes);
+      if (brCheck.isBridge) {
+        const err = new Error(`Refused to save as Stock backup: ${brCheck.reason}. Your inactive bank appears to contain the OTA Bridge instead of Stock firmware (e.g. if Step 1 was flashed twice). You can still restore Stock anytime from your vendor's official .exe updater in Tab 3.`);
+        err.isBridgeBackup = true;
+        throw err;
+      }
+      let crcNote = "";
+      if (rep.hdr && rep.hdr.hasTlnk && finalBytes.length >= 4) {
+        const storedCrc = new DataView(finalBytes.buffer, finalBytes.byteOffset, finalBytes.byteLength).getUint32(finalBytes.length - 4, true);
+        const calcCrc = F.crc32Telink(finalBytes, 0, finalBytes.length - 4);
+        crcNote = (storedCrc === calcCrc) ? ", Telink CRC-32 OK" : `, WARNING: Telink CRC-32 mismatch (0x${calcCrc.toString(16)} != 0x${storedCrc.toString(16)})`;
+      }
+      log(`Verified Stock backup: ${finalBytes.length} B, SHA-256 ${actualSha.slice(0, 16)}...${crcNote}`);
     }
     const blob = new Blob([finalBytes], { type: "application/octet-stream" });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
@@ -1691,11 +1775,23 @@ pre.log {
   });
   $("btn-br-disc").addEventListener("click", async () => { if (brSess) await brSess.close(); brSess = null; updateButtons(); });
   $("chk-backup-done").addEventListener("change", updateButtons);
-  $("btn-br-backup").addEventListener("click", () => runFlashBackup(brSess, $("br-prog"), $("br-prog-txt"), $("br-prog-wrap"), true).then(() => {
-    $("chk-backup-done").checked = true;
-    $("br-backup-ok").hidden = false;
-    updateButtons();
-  }).catch((e) => log("Backup error: " + e.message)));
+  $("btn-br-backup").addEventListener("click", () => {
+    $("br-backup-warn").hidden = true;
+    runFlashBackup(brSess, $("br-prog"), $("br-prog-txt"), $("br-prog-wrap"), true).then(() => {
+      $("chk-backup-done").checked = true;
+      $("br-backup-ok").hidden = false;
+      updateButtons();
+    }).catch((e) => {
+      log("Backup error: " + e.message);
+      if (e && e.isBridgeBackup) {
+        $("br-backup-ok").hidden = true;
+        $("chk-backup-done").checked = false;
+        $("br-backup-warn").textContent = e.message;
+        $("br-backup-warn").hidden = false;
+        updateButtons();
+      }
+    });
+  });
   $("btn-br-flash").addEventListener("click", async () => {
     try {
       const insSel = installPicker.getSelected();

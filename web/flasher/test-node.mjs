@@ -202,5 +202,34 @@ check("Picker supports 3-way connectivity (rf24g / ble / rf24g-openthread)",
 check("connLabel formats Thread testing option clearly",
   F.connLabel("rf24g-openthread").includes("Thread") && F.connLabel("rf24g-openthread").includes("Testing"));
 
+// 11. Dual-bank Stock backup selector (Bank 0 @ 0x0 vs Bank 1 @ 0x40000) & OTA Bridge guard
+function makeTlnkProbe(otaSize, cleared) {
+  const p = new Uint8Array(64);
+  new DataView(p.buffer).setUint32(0x18, otaSize, true);
+  p.set(F.TLNK_MAGIC, 0x20);
+  if (cleared) p[0x20] = 0x00;
+  return p;
+}
+const b0StockCleared = makeTlnkProbe(118004, true);
+const b1BridgeActive = makeTlnkProbe(90036, false);
+const pickB0 = F.pickStockBackupBank(b0StockCleared, b1BridgeActive);
+check("pickStockBackupBank picks Bank 0 (0x0) when Bank 0 has cleared boot flag",
+  pickB0.offset === 0x00000 && pickB0.size === 118004 && pickB0.cleared === true && pickB0.hasTlnk);
+
+const b0BridgeActive = makeTlnkProbe(90036, false);
+const b1StockCleared = makeTlnkProbe(118004, true);
+const pickB1 = F.pickStockBackupBank(b0BridgeActive, b1StockCleared);
+check("pickStockBackupBank picks Bank 1 (0x40000) when Bridge is in Bank 0 and Stock is in Bank 1",
+  pickB1.offset === 0x40000 && pickB1.size === 118004 && pickB1.cleared === true && pickB1.hasTlnk);
+
+const stockPayload = new TextEncoder().encode("Rainy 75-1 Stock Firmware");
+const bridgePayload = new TextEncoder().encode("...ZMK OTA Bridge...");
+check("detectBridgeImage flags SHA-256 match against known bridge hashes",
+  F.detectBridgeImage(stockPayload, "40ae8f21e8c0a75a", ["40AE8F21E8C0A75A"]).isBridge === true);
+check("detectBridgeImage flags ASCII bridge firmware marker",
+  F.detectBridgeImage(bridgePayload, "deadbeef", []).isBridge === true);
+check("detectBridgeImage allows genuine Stock firmware through",
+  F.detectBridgeImage(stockPayload, "1c502136ce9d7c41", ["40ae8f21e8c0a75a"]).isBridge === false);
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;
