@@ -49,17 +49,31 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Skip duplicate Pages deploy when HEAD has a v* release tag
+        id: tag-guard
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "$(git tag --points-at HEAD 'v*')" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "HEAD carries a v* release tag; letting release.yml perform the single Pages deploy with the new release bundle."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Bundle published releases for WebFlasher (current + previous versions)
+        if: steps.tag-guard.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/build_pages_releases.py --out web/flasher/firmware --limit 10
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      - if: steps.tag-guard.outputs.skip != 'true'
+        uses: actions/configure-pages@v6
+      - if: steps.tag-guard.outputs.skip != 'true'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: web
           name: github-pages-${{ github.run_attempt }}
       - id: deployment
+        if: steps.tag-guard.outputs.skip != 'true'
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
