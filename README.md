@@ -71,7 +71,7 @@ Live-measured on Womier SK75 ISO-DE (`v0.5.0-testing`, 100 samples each): **USB*
 
 ### Live Keyboard Settings (RGB, Sleep, 2.4 GHz & Battery)
 
-<img src="docs/images/config-page.png" alt="Settings Configurator" width="520">
+![Live Keyboard Settings (16:9 scrolling walkthrough)](docs/images/config-page.webp)
 
 ### ZMK Studio (Womier SK75 ISO-DE)
 
