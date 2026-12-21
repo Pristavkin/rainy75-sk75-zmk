@@ -185,8 +185,11 @@ Build the 82-key Womier SK75 ISO-DE target with `--sk75-iso` (and optionally `--
 for safe MCUboot OTA testing of the clean-room Evision 2.4 GHz dongle driver):
 
 ```bash
-./build.sh -a --sk75-iso                                           # Stage 1: USB + BLE + RGB
-BUILD_DIR=build-rf24g ./build.sh -p -c --sk75-iso --rf24g --test-image  # Stage 2: 2.4 GHz test
+./build.sh -a --sk75-iso                                                # USB + BLE + RGB
+BUILD_DIR=build-rf24g ./build.sh -p -c --sk75-iso --rf24g               # + 2.4 GHz dongle
+BUILD_DIR=build-ot ./build.sh -p -c --sk75-iso --rf24g --openthread --test-image  # + OpenThread 1.3 (Testing)
+# Optional verbose Serial Monitor logging (automatically checked against 440 KB slot & 128 KB RAM limits):
+BUILD_DIR=build-dbg ./build.sh -p -c --sk75-iso --rf24g --debug --test-image
 ```
 
 Full hardware verification notes, controls, and 2.4 GHz architecture details:

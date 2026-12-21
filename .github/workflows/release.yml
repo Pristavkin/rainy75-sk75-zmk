@@ -11,9 +11,14 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional release tag (e.g. v0.4.2). Leave empty to only build artifacts & update Pages."
+        description: "Optional release tag (e.g. v0.5.1). Leave empty to only build artifacts & update Pages."
         required: false
         default: ""
+      debug:
+        description: "Enable --debug verbose Serial Monitor logs (variants exceeding 440 KB slot or 128 KB RAM are skipped)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -87,15 +92,22 @@ jobs:
       - name: Build full firmware matrix
         env:
           RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
+          ENABLE_DEBUG: ${{ inputs.debug == true && '1' || '0' }}
         run: |
           if [[ "$RELEASE_TAG" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
             export FW_VERSION="${BASH_REMATCH[1]}"
             echo "Using MCUboot image version FW_VERSION=$FW_VERSION (from $RELEASE_TAG)"
           fi
           EXTRA_BUILD_FLAGS=()
+          DEBUG_FLAGS=()
           if [[ "${RELEASE_TAG,,}" =~ -(testing|rc|beta|alpha)([.-]|$) ]]; then
             EXTRA_BUILD_FLAGS+=(--test-image)
             echo "Pre-release tag ($RELEASE_TAG): enabling --test-image (manual confirm required)"
+          fi
+          if [ "${ENABLE_DEBUG:-0}" = "1" ]; then
+            EXTRA_BUILD_FLAGS+=(--debug)
+            DEBUG_FLAGS+=(--debug)
+            echo "Debug build enabled (--debug): verbose Serial Monitor logging active"
           fi
           mkdir -p dist/firmware
           cp build-mcuboot/zephyr/zephyr.bin dist/firmware/mcuboot.bin
@@ -116,8 +128,8 @@ jobs:
           # enforced by build.sh (450 560 B signed / 504 KB combined).
           build_optional_test_variant() {
             local id="$1"; shift
-            echo "=== Building optional test variant $id ($* --test-image) ==="
-            if BUILD_DIR="build-${id}" ./build.sh -p -c "$@" --test-image; then
+            echo "=== Building optional test variant $id ($* ${DEBUG_FLAGS[*]} --test-image) ==="
+            if BUILD_DIR="build-${id}" ./build.sh -p -c "$@" "${DEBUG_FLAGS[@]}" --test-image; then
               cp "build-${id}/zephyr/zmk.signed.bin" "dist/firmware/${id}-zmk.signed.bin"
               cp "build-${id}/combined.bin" "dist/firmware/${id}-combined.bin"
             else

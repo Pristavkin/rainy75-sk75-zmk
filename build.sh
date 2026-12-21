@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build ZMK firmware for Rainy 75 Pro / Womier SK75
-# Usage: ./build.sh [-p] [-v] [-m] [-c] [-o] [-b] [-a] [--rainy75 | --sk75] (--iso | --ansi) [--blob | --privacy] [--rf24g] [--openthread] [--test-image]
+# Usage: ./build.sh [-p] [-v] [-m] [-c] [-o] [-b] [-a] [--rainy75 | --sk75] (--iso | --ansi) [--blob | --privacy] [--rf24g] [--openthread] [--debug] [--test-image]
 #   -p  pristine build (clean rebuild)
 #   -v  verbose output
 #   -m  build MCUboot bootloader
@@ -51,6 +51,7 @@ USE_PRIVACY=0         # set by --privacy (refused with --blob)
 USE_TEST_IMAGE=0      # set by --test-image
 USE_RF24G=0           # set by --rf24g (2.4 GHz dongle transport)
 USE_OPENTHREAD=0      # set by --openthread (experimental Thread 1.3 SED + Home Assistant buttons)
+USE_DEBUG=0           # set by --debug (opt-in verbose serial logging; checked against slot/RAM limits)
 EXTRA_OVERLAYS=""
 EXTRA_MODULES=""
 BUILD_DIR="${BUILD_DIR:-build}"   # app build directory
@@ -250,11 +251,12 @@ ARGS=(); for a in "$@"; do case "$a" in
     --test-image) ARGS+=("-T");;
     --rf24g)    ARGS+=("-R");;
     --openthread) ARGS+=("-E");;
+    --debug)    ARGS+=("-D");;
     *)          ARGS+=("$a");;
 esac; done
 set -- "${ARGS[@]}"
 
-while getopts "pvmcobaNKIASOYBTRE" opt; do
+while getopts "pvmcobaNKIASOYBTRED" opt; do
     case $opt in
         p) PRISTINE="-p" ;;
         v) VERBOSE_CMAKE="-DCMAKE_VERBOSE_MAKEFILE=ON" ;;
@@ -274,7 +276,8 @@ while getopts "pvmcobaNKIASOYBTRE" opt; do
         T) USE_TEST_IMAGE=1 ;;
         R) USE_RF24G=1 ;;
         E) USE_OPENTHREAD=1 ;;
-        *) echo "Usage: $0 [-p] [-v] [-m] [-c] [-o] [-b] [-a] [--rainy75 | --sk75] (--iso | --ansi) [--blob | --privacy] [--rf24g] [--openthread] [--test-image]"; exit 1 ;;
+        D) USE_DEBUG=1 ;;
+        *) echo "Usage: $0 [-p] [-v] [-m] [-c] [-o] [-b] [-a] [--rainy75 | --sk75] (--iso | --ansi) [--blob | --privacy] [--rf24g] [--openthread] [--debug] [--test-image]"; exit 1 ;;
     esac
 done
 
@@ -343,6 +346,15 @@ if [ "$USE_OPENTHREAD" -eq 1 ]; then
     DTS_DEFINES="$DTS_DEFINES -DZMK_OPENTHREAD_KEYMAP"
     EXTRA_OVERLAYS=";""$(pwd)/conf/openthread.overlay"
     EXTRA_MODULES=";""$(pwd)/modules/lib/openthread"
+fi
+if [ "$USE_DEBUG" -eq 1 ]; then
+    if [ "$USE_OPENTHREAD" -eq 1 ]; then
+        APP_CONF="$APP_CONF;$(pwd)/conf/debug-ot.conf"
+        echo "Note: --debug (with --openthread): enabling compact INF/WRN/ERR Serial Monitor logs." >&2
+    else
+        APP_CONF="$APP_CONF;$(pwd)/conf/debug.conf"
+        echo "Note: --debug: enabling verbose DBG/INF/WRN/ERR Serial Monitor logs." >&2
+    fi
 fi
 
 # ── Fetch the (non-redistributable) Telink BLE blob, only for --blob ──

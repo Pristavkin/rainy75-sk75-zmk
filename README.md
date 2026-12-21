@@ -54,7 +54,14 @@ This diagram shows how the WebFlasher transitions the 1 MB Telink TLSR9511 flash
 
 ### Latency Benchmark — USB vs. 2.4 GHz Dongle vs. BLE (Womier SK75 ISO-DE)
 
-Live-measured on Womier SK75 ISO-DE (`v0.5.0-testing`, 100 samples each): **USB** 3.25 ms median · **2.4 GHz Dongle** 4.75 ms median (`+1.50 ms` vs. USB) · **BLE** 16.60 ms median (`+13.35 ms` vs. USB).
+**How it works:** First, 15 USB-Serial pings (`mcumgr Group 67`) calibrate the median one-way trigger delay (`RTT_serial / 2`). Then the tool sends `N` synthetic `F24` keypress triggers (`Group 67 cmd 5`, with random 25–55 ms jitter) over USB-Serial at `t0`; the keyboard emits `F24` over whichever HID transport is active (**USB**, **2.4 GHz dongle**, or **BLE**) and the PC timestamps the incoming `keydown` event (`t_key`):
+
+```text
+Latency = (t_key - t0) - RTT_serial / 2
+Delta   = Median(wireless) - Median(USB)   # cancels constant host/OS overhead
+```
+
+Live-measured on Womier SK75 ISO-DE (`v0.5.0-testing`, 100 samples each): **USB** 3.25 ms median · **2.4 GHz Dongle** 4.75 ms median (`+1.50 ms` vs. USB) · **BLE** 16.60 ms median (`+13.35 ms` vs. USB). For sub-ms accuracy without browser event-loop jitter, run `reverse/tools/bench_latency.py` (Windows `WM_INPUT`).
 
 ![ZMK Latency Benchmark](docs/images/latency-benchmark.png)
 
@@ -148,7 +155,7 @@ Full setup guide & troubleshooting: **[`ha-integration/README.md`](ha-integratio
 | **Change RGB / Sleep / 2.4 GHz Settings** | Open the **[Settings Configurator](https://jfiedelak.github.io/rainy75-sk75-zmk/config/)** (USB or Bluetooth). |
 | **Edit Keymap Live** | Open **[ZMK Studio](https://zmk.studio)** and press **`Fn+ESC`** to unlock. |
 | **Controls & Shortcuts** | See [docs/usage.md](docs/usage.md) and [docs/sk75-iso-rf24g.md](docs/sk75-iso-rf24g.md). |
-| **Build from Source** | `./build.sh -pa --sk75 --iso --rf24g` (or `--rainy75` / `--sk75` with `--iso` / `--ansi` and optional `--rf24g`; requires Zephyr SDK 0.17.0 + `west`, see [INSTALL.md](INSTALL.md)). |
+| **Build from Source** | `./build.sh -pa --sk75 --iso --rf24g` (optional `--openthread`, `--debug` for verbose serial logs, `--test-image`; requires Zephyr SDK 0.17.0 + `west`, see [INSTALL.md](INSTALL.md)). |
 | **Recover a Bricked Board** | Hardware SWS recovery with a Telink burning board — [docs/recovery.md](docs/recovery.md). |
 
 ---
@@ -182,7 +189,7 @@ zmk/                  # Zephyr module: board def, B91 drivers, rainy_rgb, rf_24g
   src/openthread/     # Experimental OpenThread 1.3 SED + Matter Switch events (--openthread)
   src/rainy_rgb/      # Custom per-key WS2812 lighting engine & overlays
   src/config/         # Runtime settings over mcumgr group 67
-conf/                 # Build overlays (app, sk75, rf24g, openthread, openll, mcuboot, ota-bridge, test-image)
+conf/                 # Build overlays (app, sk75, rf24g, openthread, debug, openll, mcuboot, ota-bridge, test-image)
 patches/              # Small Zephyr / ZMK / MCUboot patches applied by build.sh
 ha-integration/       # Native, model-agnostic Home Assistant custom integration (custom_components/zmk_thread)
 ha-bridge/            # Optional standalone/add-on IPv6 UDP -> HA event bridge (for remote border routers)
