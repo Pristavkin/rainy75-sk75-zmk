@@ -69,6 +69,8 @@ pre.log {
     <a href="../flasher/">WebFlasher</a>
     <a href="../config/">Live Settings</a>
     <a href="../console/">Serial Monitor</a>
+    <a href="../thread/">Thread</a>
+    <a href="https://zmk.studio" target="_blank" rel="noopener noreferrer">ZMK Studio ↗</a>
   </nav>
 </header>
 
@@ -497,7 +499,7 @@ pre.log {
         const keyPromise = waitForF24(600);
         const t0 = performance.now();
         const resp = await sess.request(B.SMP.WRITE, B.SMP.GROUP_CFG, B.SMP.CMD_BENCH_TAP, { kc: 0x73 }, 2000);
-        if (resp.rc) throw new Error("Firmware rejected bench_tap (rc=" + resp.rc + ") — update to v0.5.0-testing+.");
+        if (resp.rc) throw new Error("Firmware rejected bench_tap (rc=" + resp.rc + ") — update to v0.5.0+.");
         if (resp.tr) transport = String(resp.tr);
         const tKey = await keyPromise;
         if (tKey === null) {

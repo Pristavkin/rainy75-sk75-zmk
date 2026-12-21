@@ -179,10 +179,11 @@ ANSI hardware** by [@jaxx2104](https://github.com/jaxx2104) (issue #1), and the 
 LEDs, so `--ansi` also selects an ANSI-calibrated LED map
 ([CONTRIBUTING.md](CONTRIBUTING.md#layout-variants-iso--ansi)).
 
-### Womier SK75 ISO-DE & experimental 2.4 GHz dongle
+### Womier SK75 (ISO-DE & ANSI), 2.4 GHz dongle & OpenThread
 
-Build the 82-key Womier SK75 ISO-DE target with `--sk75-iso` (and optionally `--rf24g --test-image`
-for safe MCUboot OTA testing of the clean-room Evision 2.4 GHz dongle driver):
+Build the Womier SK75 target with `--sk75 --iso` (`--sk75-iso` alias) or `--sk75 --ansi`,
+and optionally `--rf24g` (clean-room Evision 2.4 GHz dongle), `--openthread` (Thread 1.3 +
+Home Assistant multi-switch), or `--debug`:
 
 ```bash
 ./build.sh -a --sk75-iso                                                # USB + BLE + RGB
@@ -193,7 +194,7 @@ BUILD_DIR=build-dbg ./build.sh -p -c --sk75-iso --rf24g --debug --test-image
 ```
 
 Full hardware verification notes, controls, and 2.4 GHz architecture details:
-**[docs/sk75-iso-rf24g.md](docs/sk75-iso-rf24g.md)**.
+**[docs/sk75-iso-rf24g.md](docs/sk75-iso-rf24g.md)** · **[docs/sk75-ansi.md](docs/sk75-ansi.md)**.
 
 ---
 

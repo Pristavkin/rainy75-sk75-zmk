@@ -1,6 +1,6 @@
 # Womier SK75 ISO-DE & Clean-Room 2.4 GHz Dongle (`--sk75-iso`, `--rf24g`)
 
-Hardware-verified bring-up documentation and status for the **Womier SK75 ISO-DE** (Telink TLSR9511 / B91, 82 keys, 82 per-key WS2812 RGB LEDs) and the experimental clean-room **Evision 2.4 GHz USB dongle** (`VID 320F:5088`) transport.
+Hardware-verified bring-up documentation and status for the **Womier SK75 ISO-DE** (Telink TLSR9511 / B91, 82 keys, 82 per-key WS2812 RGB LEDs) and the clean-room **Evision 2.4 GHz USB dongle** (`VID 320F:5088`) transport.
 
 > **Privacy note:** Never commit personal factory pairing IDs, Bluetooth MACs, or flash dumps (`0xFB000` / `0xFE000` / `0xFF000`) into this repository. Optional local reuse of a factory dongle pairing ID is passed solely via the build-time environment variable `RF24G_PAIR_ID`.
 
@@ -32,7 +32,7 @@ Verified directly on real **Womier SK75 ISO-DE** hardware (stock `SK75_V0104_ORI
 ./install_zmk.sh
 ```
 
-Stage 1 uses `rainy75.dts` / `rainy75.keymap` with `-DSK75_ISO` and `conf/sk75.conf` (`4070 / 3020 mV` battery curve) and leaves `CONFIG_RAINY75_RF_24G=n`. Once verified, Stage 1 confirms itself in MCUboot Slot 0 and serves as the permanent fallback image.
+Stage 1 uses `rainy75.dts` / `rainy75.keymap` with `-DSK75_BOARD` and `conf/sk75.conf` (`4070 / 3020 mV` battery curve) and leaves `CONFIG_RAINY75_RF_24G=n`. Once verified, Stage 1 confirms itself in MCUboot Slot 0 and serves as the permanent fallback image.
 
 ### Pairing with Your Evision 2.4 GHz Dongle (Zero-Config, Hardware-Verified)
 
@@ -55,7 +55,7 @@ Keep any extracted `pair_id` **private and local** (never commit it to git); pas
 
 ### Stage 2 — Safe OTA Testing of 2.4 GHz (`--rf24g --test-image`)
 
-Always test experimental 2.4 GHz builds with `--test-image` (`CONFIG_RAINY75_MCUBOOT_MANUAL_CONFIRM=y`) so MCUboot **never** auto-confirms the test slot — any Power-Cycle or reset reverts automatically to the confirmed Stage 1 image in the other slot:
+Always test custom 2.4 GHz builds with `--test-image` (`CONFIG_RAINY75_MCUBOOT_MANUAL_CONFIRM=y`) so MCUboot **never** auto-confirms the test slot — any Power-Cycle or reset reverts automatically to the confirmed Stage 1 image in the other slot:
 
 ```bash
 # Default build (pairs with any Evision dongle via Fn+F4 hold >= 2 s):

@@ -76,6 +76,7 @@ pre.log {
     <a href="../config/">Live Settings</a>
     <a href="../console/">Serial Monitor</a>
     <a href="../bench/">Latency Bench</a>
+    <a href="https://zmk.studio" target="_blank" rel="noopener noreferrer">ZMK Studio ↗</a>
   </nav>
 </header>
 
@@ -117,8 +118,8 @@ pre.log {
   </section>
 
   <section class="card">
-    <h2>3. Test Matter Generic Switch Events (to Home Assistant Bridge)</h2>
-    <p class="help">Sends a live Matter 1.3 Switch Cluster (<code>0x003B</code>) event over Thread UDP port <code>45541</code> to verify your <code>ha-bridge</code> end-to-end. Leave Target IPv6 at <code>ff03::1</code> for local OTBR, or enter your Home Assistant host IPv6 address for external Border Routers.</p>
+    <h2>3. Test Matter Generic Switch Events (to Home Assistant)</h2>
+    <p class="help">Sends a live Matter 1.3 Switch Cluster (<code>0x003B</code>) event over Thread UDP port <code>45541</code> to verify your <strong>ZMK OpenThread Keyboard</strong> Home Assistant integration (or <code>ha-bridge</code>) end-to-end. Leave Target IPv6 at <code>ff03::1</code> for local OTBR, or enter your Home Assistant host IPv6 address for external Border Routers.</p>
     <div class="row">
       <input id="inp-dst" type="text" value="ff03::1" placeholder="ff03::1 or Home Assistant IPv6" style="flex:1;min-width:220px;padding:.45rem .65rem;border:1px solid var(--border);border-radius:8px;font:13px var(--mono);background:var(--bg);color:var(--fg)">
       <button id="btn-set-dst" type="button" disabled>Set Target IPv6</button>
@@ -386,7 +387,7 @@ pre.log {
       return { api, initial: r };
     } catch (e) {
       await api.close();
-      throw new Error("Port did not answer Group 68 (make sure the keyboard runs an --openthread / --matter-sed build and pick the Console COM port).");
+      throw new Error("Port did not answer Group 68 (make sure the keyboard runs an --openthread build and pick the Console COM port).");
     }
   }
 

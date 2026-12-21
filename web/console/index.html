@@ -72,13 +72,15 @@ label.chip { display: inline-flex; align-items: center; gap: .3rem; font-size: .
     <a href="../flasher/">WebFlasher</a>
     <a href="../config/">Live Settings</a>
     <a href="../bench/">Latency Bench</a>
+    <a href="../thread/">Thread</a>
+    <a href="https://zmk.studio" target="_blank" rel="noopener noreferrer">ZMK Studio ↗</a>
   </nav>
 </header>
 
 <main>
   <div id="api-warn" class="banner warn" hidden>Web Serial is not supported in this browser. Use Chrome or Edge on desktop.</div>
   <div id="studio-warn" class="banner warn" hidden>
-    <strong>No text logs yet:</strong> Chrome lists <em>two</em> USB serial ports for ZMK (Console/mcumgr and ZMK Studio). If you picked the Studio port, click <strong>Disconnect</strong> and choose the other COM port, or press a key on the keyboard to trigger a log line.
+    <strong>No text logs yet:</strong> Chrome lists <em>two</em> USB serial ports for ZMK (Console/mcumgr and ZMK Studio). If you picked the Studio port, click <strong>Disconnect</strong> and choose the other COM port, or press a key on the keyboard to trigger a log line. <em>(Note: <code>--openthread</code> release builds trim info logs to save flash; build with <code>--debug</code> to restore verbose logs.)</em>
   </div>
 
   <div class="toolbar">

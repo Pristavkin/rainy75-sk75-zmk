@@ -1,5 +1,5 @@
-# The config page (web/config/): tested, then published on GitHub Pages
-# (https://scholzri.github.io/rainy75-zmk/config/) on pushes to main, and
+# The web tools (web/: Hub, WebFlasher, Live Settings, Serial Monitor, Latency Bench, Thread):
+# tested, then published on GitHub Pages (https://jfiedelak.github.io/rainy75-sk75-zmk/) on pushes to main/sk75-iso-de, and
 # attached to every published release as rainy75-config.html. Pages has to be
 # enabled once in the repository settings: Pages, Source "GitHub Actions".
 name: Config page

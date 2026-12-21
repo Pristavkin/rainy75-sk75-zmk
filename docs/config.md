@@ -12,14 +12,14 @@ on a keyboard that already runs ZMK: [usage.md](usage.md#serial-console--firmwar
 
 ## The page
 
-**[scholzri.github.io/rainy75-zmk/config/](https://scholzri.github.io/rainy75-zmk/config/)**
+**[jfiedelak.github.io/rainy75-sk75-zmk/config/](https://jfiedelak.github.io/rainy75-sk75-zmk/config/)** *(upstream: [scholzri.github.io/rainy75-zmk/config/](https://scholzri.github.io/rainy75-zmk/config/))*
 
 - Browsers: **Chrome or Edge** on Windows, macOS, Linux or ChromeOS (they have Web Serial
   for USB and Web Bluetooth). Firefox and Safari have neither; the page says so and offers
   the demo. On Linux, Bluetooth in Chrome needs `chrome://flags/#enable-web-bluetooth`
   turned on (then restart Chrome); without it the Connect Bluetooth button stays greyed out
   and a note says why, and USB still works.
-- **Demo:** [the same page with `?demo`](https://scholzri.github.io/rainy75-zmk/config/?demo)
+- **Demo:** [the same page with `?demo`](https://jfiedelak.github.io/rainy75-sk75-zmk/config/?demo)
   runs against a simulated keyboard, in any browser. Nothing is sent anywhere. Below the
   settings it has two buttons that act like the keyboard: "Press Fn+Enter" (the next effect
   of the effect cycle) and "Rebind the Win and Alt keys in ZMK Studio" (shows the warning
@@ -28,7 +28,7 @@ on a keyboard that already runs ZMK: [usage.md](usage.md#serial-console--firmwar
   Content Security Policy blocks every network request). It talks only to the keyboard
   you pick. The browser remembers which port or keyboard you allowed, nothing else.
 - **The official copies** are the address above and the file `rainy75-config.html`
-  attached to each [release](https://github.com/scholzri/rainy75-zmk/releases). The page
+  attached to each [release](https://github.com/jfiedelak/rainy75-sk75-zmk/releases). The page
   never offers a download or asks you to install anything (see [SECURITY.md](../SECURITY.md)).
 
 ### Over USB

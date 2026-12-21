@@ -24,7 +24,11 @@ combos below.
 | **Fn + B** | Battery gauge (~3 s bar on the number row) |
 
 Full RGB details: [rainy-rgb.md](rainy-rgb.md). Every setting (lighting, indicators, Win or
-Mac): [config.md](config.md).
+Mac): [config.md](config.md). For **`--rf24g` 2.4 GHz dongle** controls (`Fn+F4` dongle
+toggle/pair, `Fn+Home` 3-way USB/2.4G/BLE cycle) see [sk75-iso-rf24g.md](sk75-iso-rf24g.md)
+(SK75 ANSI bottom row: [sk75-ansi.md](sk75-ansi.md)); for **`--openthread`** smart-home
+shortcuts (`Fn+^` Thread toggle, `Fn+1..12` Home Assistant buttons) see
+[ha-integration/README.md](../ha-integration/README.md).
 
 ## Windows and Mac
 

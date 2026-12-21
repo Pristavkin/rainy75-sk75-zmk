@@ -22,9 +22,9 @@ extended from **[`scholzri/rainy75-zmk`](https://github.com/scholzri/rainy75-zmk
 >
 > - **Flashing firmware can brick your keyboard.** This is unofficial, community open-source firmware provided **AS-IS with NO WARRANTY** (see [LICENSE](LICENSE)). Always download and keep a **backup of your stock firmware** before flashing. A failed or wrong flash can render the keyboard unresponsive, requiring hardware recovery via the **SWS** pads with a Telink burning board ([recovery guide](docs/recovery.md)). **Proceed strictly at your own risk.**
 > - **Hardware test status:** In this fork:
->   - **Womier SK75 ISO-DE + 2.4 GHz (`--sk75 --iso --rf24g`)** is fully hardware-verified end-to-end.
->   - **Womier SK75 ANSI (`--sk75 --ansi`, with and without `--rf24g`)** has been **community-tested** over USB, BLE and the 2.4 GHz dongle.
->   - **Rainy 75 Pro ANSI + 2.4 GHz (`--rainy75 --ansi --rf24g`)** has been **community-tested** with the stock `320F:5088` dongle ([PR #64 test report](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7760236121)).
+>   - **Womier SK75 ISO-DE (`--sk75 --iso`, with and without `--rf24g`, plus `--openthread` Testing)** is fully hardware-verified end-to-end.
+>   - **Womier SK75 ANSI (`--sk75 --ansi`, with and without `--rf24g`)** has been **community-tested** over USB, BLE and the 2.4 GHz dongle ([PR #1](https://github.com/jfiedelak/rainy75-sk75-zmk/pull/1)).
+>   - **Rainy 75 Pro ANSI + 2.4 GHz (`--rainy75 --ansi --rf24g`)** has been **community-tested** with the stock `320F:5088` dongle, full WebFlasher first-time install, Deep Sleep & `.exe` stock restore ([PR #64 reports](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7894653267)).
 >   - Rainy 75 Pro ISO/ANSI USB+BLE targets are inherited from upstream (`scholzri/rainy75-zmk`).
 >   - **Rainy 75 Pro ISO + 2.4 GHz** is compiled by CI but not yet hardware-tested.
 > - **Not affiliated** with or endorsed by **Womier**, **Wobkey**, **Telink**, or **Evision**.
@@ -124,13 +124,13 @@ Full setup guide & troubleshooting: **[`ha-integration/README.md`](ha-integratio
 |---|---|---|---|
 | **Womier SK75 ISO-DE + 2.4 GHz + OpenThread (Testing)** | `--sk75 --iso --rf24g --openthread --test-image` | ✅ | ✅ **Verified** (USB, 3× BLE, 2.4 GHz, Thread 1.3 SED child attach, 12 HA buttons, ZMK Studio, all 12 RGB effects) |
 | **Womier SK75 ISO-DE + 2.4 GHz** | `--sk75 --iso --rf24g` | ✅ | ✅ **Verified** (USB, BLE, 2.4 GHz dongle, RGB, Deep Sleep, ZMK Studio, Web Config, WebFlasher) |
-| **Womier SK75 ISO-DE (USB + BLE)** | `--sk75 --iso` | ✅ | ⚠️ Untested without `--rf24g` (same board/LED map) |
-| **Womier SK75 ANSI + 2.4 GHz** | `--sk75 --ansi --rf24g` | ✅ | ✅ **Community-tested** (typing over the stock `320F:5088` dongle, USB and BLE, base + Fn layer keymap; updated with `rainy75_dfu.py` as a `--test-image`) |
-| **Womier SK75 ANSI (USB + BLE)** | `--sk75 --ansi` | ✅ | ✅ **Community-tested** (USB and BLE typing, base + Fn layer keymap; installed via the WebFlasher in Chrome on macOS, updated with `rainy75_dfu.py` as a `--test-image`) |
+| **Womier SK75 ISO-DE (USB + BLE)** | `--sk75 --iso` | ✅ | ✅ **Verified** (USB, BLE, RGB, Deep Sleep, ZMK Studio — tested on hardware prior to adding `--rf24g`) |
+| **Womier SK75 ANSI + 2.4 GHz** | `--sk75 --ansi --rf24g` | ✅ | ✅ **Community-tested** (typing over the stock `320F:5088` dongle, USB and BLE, base + Fn layer keymap; [PR #1](https://github.com/jfiedelak/rainy75-sk75-zmk/pull/1)) |
+| **Womier SK75 ANSI (USB + BLE)** | `--sk75 --ansi` | ✅ | ✅ **Community-tested** (USB and BLE typing, base + Fn layer keymap; installed via the WebFlasher in Chrome on macOS; [PR #1](https://github.com/jfiedelak/rainy75-sk75-zmk/pull/1)) |
 | **Rainy 75 Pro ISO-DE (USB + BLE)** | `--rainy75 --iso` | ✅ | ℹ️ Upstream-verified in `scholzri/rainy75-zmk` |
 | **Rainy 75 Pro ISO-DE + 2.4 GHz** | `--rainy75 --iso --rf24g` | ✅ | ❌ **Not hardware-tested yet** |
 | **Rainy 75 Pro ANSI (USB + BLE)** | `--rainy75 --ansi` | ✅ | ℹ️ Upstream-verified in `scholzri/rainy75-zmk` |
-| **Rainy 75 Pro ANSI + 2.4 GHz** | `--rainy75 --ansi --rf24g` | ✅ | ✅ **Community-tested** (stock `320F:5088` dongle pairing + typing — [PR #64](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7760236121)) |
+| **Rainy 75 Pro ANSI + 2.4 GHz** | `--rainy75 --ansi --rf24g` | ✅ | ✅ **Community-tested** (WebFlasher first-time install, stock `320F:5088` dongle pairing, Deep Sleep, ZMK Studio & `.exe` restore — [PR #64](https://github.com/scholzri/rainy75-zmk/pull/64#issuecomment-7894653267)) |
 
 ---
 
