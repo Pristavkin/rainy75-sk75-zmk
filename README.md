@@ -46,6 +46,12 @@ Use **Chrome or Edge** on desktop (Web Serial / WebHID / Web Bluetooth):
 
 ![TLSR9511 WebFlasher](docs/images/webflasher.png)
 
+#### Flash Partition Map — Stock vs. OTA Bridge vs. ZMK (1 MB SPI Flash)
+
+This diagram shows how the WebFlasher transitions the 1 MB Telink TLSR9511 flash from the factory dual-bank layout (`0x00000` / `0x40000`) via the temporary `ZMK OTA Bridge` into the safe MCUboot dual-slot layout (Slot 0 active fallback + Slot 1 update/test slot + NVS settings at `0xF0000`) — while keeping factory RF/ADC/XTAL calibration (`0xFE000`) and BLE MAC (`0xFF000`) untouched at all times.
+
+![TLSR9511 1 MB SPI Flash Layout & WebFlasher Map](docs/images/flash-layout.png)
+
 ### Latency Benchmark — USB vs. 2.4 GHz Dongle vs. BLE (Womier SK75 ISO-DE)
 
 Live-measured on Womier SK75 ISO-DE (`v0.5.0-testing`, 100 samples each): **USB** 3.25 ms median · **2.4 GHz Dongle** 4.75 ms median (`+1.50 ms` vs. USB) · **BLE** 16.60 ms median (`+13.35 ms` vs. USB).
