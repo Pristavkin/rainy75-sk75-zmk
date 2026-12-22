@@ -81,9 +81,9 @@ Live-measured on Womier SK75 ISO-DE (`v0.5.0-testing`, 100 samples each): **USB*
 |---|---|---|
 | ![Custom ZMK Studio ISO-DE Overlay](docs/images/zmk-studio-iso-de.png) | ![Custom ZMK Studio Grid Picker](docs/images/zmk-studio-grid-picker.png) | ![Custom ZMK Studio Key Tester](docs/images/zmk-studio-key-tester.png) |
 
-| Base Layer (82-Key ISO-DE) | Fn Layer — 3-Way Output Selection (`2.4GHz Output`) | Fn Layer — `RGB & Battery` |
+| `Output Selection` (incl. `2.4GHz`) | `RGB & Battery` | `Matter / Thread Switch` |
 |---|---|---|
-| ![ZMK Studio Base Layer](docs/images/zmk-studio-base.png) | ![ZMK Studio Output Selection](docs/images/zmk-studio-output-24g.png) | ![ZMK Studio RGB and Battery](docs/images/zmk-studio-rgb-battery.png) |
+| ![ZMK Studio Output Selection](docs/images/zmk-studio-output-24g.png) | ![ZMK Studio RGB and Battery](docs/images/zmk-studio-rgb-battery.png) | ![ZMK Studio Thread Switch](docs/images/zmk-studio-thread.png) |
 
 ---
 
