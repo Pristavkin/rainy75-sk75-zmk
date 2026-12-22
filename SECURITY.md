@@ -2,63 +2,74 @@
 
 ## Official distribution
 
-The **only** official home of this project is
-**[github.com/scholzri/rainy75-zmk](https://github.com/scholzri/rainy75-zmk)**.
+This fork is hosted at
+**[github.com/jfiedelak/rainy75-sk75-zmk](https://github.com/jfiedelak/rainy75-sk75-zmk)**
+(forked from upstream **[github.com/scholzri/rainy75-zmk](https://github.com/scholzri/rainy75-zmk)**).
 
-This project distributes **firmware source code only**. There is no official
-binary download, `.exe`, `.zip`, or one-click installer. Installation is from
-source via the documented methods in
-[docs/zmk-firmware.md](docs/zmk-firmware.md) (OTA bridge → mcumgr DFU, or SWS
-with a hardware debugger).
+### Prebuilt firmware (GitHub Actions only)
 
-The one official web page is the settings page at
-**[scholzri.github.io/rainy75-zmk/config/](https://scholzri.github.io/rainy75-zmk/config/)**,
-also attached to each release as `rainy75-config.html` ([docs/config.md](docs/config.md)).
-It changes settings on a connected keyboard and never offers a download.
+Unlike upstream `scholzri/rainy75-zmk` (which distributes source code only), this fork publishes **prebuilt firmware binaries** built transparently and reproducibly via **public GitHub Actions**:
+
+- **Only official download source:**
+  **[github.com/jfiedelak/rainy75-sk75-zmk/releases](https://github.com/jfiedelak/rainy75-sk75-zmk/releases)**
+- **Expected release files:** `*-zmk.signed.bin`, `*-combined.bin`, `bridge_ota.bin`, and `manifest.json` (with **SHA-256 checksums** for every file).
+- **Never shipped by this repository:** No `.exe` firmware updaters, no `.bat` scripts, no Lua loaders, and no `.zip` archives containing executables.
+- You can inspect every workflow run in the public **Actions** tab or build everything yourself from source (`./build.sh`, see [INSTALL.md](INSTALL.md)).
+
+### Official web pages
+
+Only grant USB (Web Serial / WebHID) or Bluetooth (Web Bluetooth) access on these exact hosts:
+
+- **Firmware Web Tools Hub:** `https://jfiedelak.github.io/rainy75-sk75-zmk/`
+  - WebFlasher: `.../flasher/`
+  - Live Keyboard Settings: `.../config/`
+  - ZMK Serial Monitor: `.../console/`
+  - Latency Benchmark: `.../bench/`
+  - Thread Provisioning: `.../thread/`
+- **Custom ZMK Studio (this fork):** `https://jfiedelak.github.io/zmk-studio/`
+  - Source & desktop releases (`.exe`/`.msi`/`.dmg`/`.AppImage`/`.deb`, built via public GitHub Actions): **[github.com/jfiedelak/zmk-studio](https://github.com/jfiedelak/zmk-studio)**
+  - Desktop builds are currently **unsigned** (Windows) / **ad-hoc signed** (macOS); the Web App requires no installation.
+- **Upstream project (original authors):** `https://github.com/scholzri/rainy75-zmk` and `https://scholzri.github.io/rainy75-zmk/config/`
+
+Check host names carefully — look-alike domains (e.g. `jfiedelak-zmk.github.io`, `jfiedelak.github.io.example.com`, or copied repos under unrelated accounts) are **not** official.
 
 ## Which pages may talk to your keyboard
 
-A web page can reach the keyboard only after you click its Connect button and pick the
-keyboard in the browser's own device list (Web Serial or Web Bluetooth); the browser
-remembers that choice for that one site. Pick the keyboard **only** on
-`https://scholzri.github.io/rainy75-zmk/config/` or on a copy you saved yourself.
+A web page can reach your keyboard only after you click its **Connect** button and pick the device in the browser's own picker (Web Serial, WebHID, or Web Bluetooth). The browser remembers that permission for that single origin.
 
-The connection gives more than settings: the same port (and, for a paired computer, the
-same Bluetooth service) also accepts firmware updates, and the firmware does not check
-signatures yet. A page or program you give access to could install other firmware, and a
-malicious keyboard firmware can record or type keys. Until updates need a key combination
-on the keyboard (planned, see the [roadmap](https://github.com/scholzri/rainy75-zmk/issues/42)),
-treat "allow this site to use the keyboard" like installing software. To revoke a site's
-access in Chrome or Edge: the site settings (lock icon left of the address), USB / serial
-port and Bluetooth devices.
+> **Important:** The same serial port (and, on a paired host, the same Bluetooth service) also accepts firmware updates. The MCUboot dual-slot setup supports safe rollback for unconfirmed test images, but the bootloader does **not** enforce cryptographic signatures against an untrusted web page yet. Treat granting USB/BLE access to a web page like installing software.
+
+To revoke access in Chrome or Edge:
+1. Click the **site settings icon** (sliders/lock) to the left of the address bar.
+2. Remove permissions under **USB devices / Serial ports** and **Bluetooth devices**.
+
+## Verifying downloads
+
+1. Download **only** from `https://github.com/jfiedelak/rainy75-sk75-zmk/releases` (or let the official WebFlasher load a release directly).
+2. Verify the file's SHA-256 hash against the `manifest.json` attached to the same release:
+   - **Windows (PowerShell):** `Get-FileHash <file.bin> -Algorithm SHA256`
+   - **Linux / macOS:** `sha256sum <file.bin>` (or `shasum -a 256 <file.bin>`)
+3. Optionally confirm that the corresponding GitHub Actions workflow run passed cleanly on the release tag.
 
 ## Impersonation / fake "firmware download" sites
 
-Scam accounts copy this repository and publish GitHub Pages sites with a fake
-"Download Latest Release" button that serves **malware** (typically a Windows
-Lua-loader: `Application.bat` → `luau.exe` + an obfuscated Lua payload).
+Scam accounts sometimes copy open-source keyboard repositories and publish GitHub Pages sites with fake "Download Latest Release" buttons that serve **malware** (for example, Windows Lua-loaders: `Application.bat` → `luau.exe` + an obfuscated payload).
 
 How to recognize a fake:
 
-- It offers a `.zip`/`.exe` **download** — this project has none.
-- It describes a "hold Escape, drag a `.uf2` onto the `RAINY75` USB drive" flow —
-  the Wobkey Rainy 75 has **no UF2 / mass-storage bootloader**; that procedure
-  is physically impossible on this hardware.
-- It is not hosted under `github.com/scholzri` (the settings page: under
-  `scholzri.github.io/rainy75-zmk/config/`). Check the host name exactly: the address
-  starts with `https://github.com/scholzri/` or `https://scholzri.github.io/`, with no other
-  letters around `scholzri` and nothing between `github.io` and the next `/`; look-alikes
-  (`scholzri-zmk.github.io`, `scholzri.github.io.example.com`, another user name) are fakes.
+- It serves a `.bat`, `.exe` firmware updater, or suspicious `.zip` loader instead of `.bin` + `manifest.json` from GitHub Releases.
+- It instructs you to *"hold Escape and drag a `.uf2` onto the `RAINY75` USB drive"* — the Rainy 75 Pro and Womier SK75 have **no UF2 / mass-storage bootloader**; that procedure is physically impossible on this hardware.
+- It is not hosted under `github.com/jfiedelak` / `jfiedelak.github.io` (or upstream `github.com/scholzri` / `scholzri.github.io`).
 
-### Known instances
+### Known instances (reported upstream)
 
 | Date | Site | Payload SHA-256 | Status |
 |------|------|-----------------|--------|
-| 2026-07 | `hxxps://adventsundaysliminess908[.]github[.]io` (copied repo, no attribution) | `5d93a476398c736984b0e4de4091f65d0cba13f2d9153b04b2eaf16565df734c` | Reported to GitHub (abuse/DSA), VirusTotal (URL flagged malicious), Google Safe Browsing, Microsoft SmartScreen |
+| 2026-07 | `hxxps://adventsundaysliminess908[.]github[.]io` (copied repo, no attribution) | `5d93a476398c736984b0e4de4091f65d0cba13f2d9153b04b2eaf16565df734c` | Reported to GitHub (abuse/DSA), VirusTotal, Google Safe Browsing, Microsoft SmartScreen |
 
 URLs above are defanged on purpose — do not visit them.
 
 ## Reporting
 
-Found another impersonator, or a vulnerability in the firmware itself?
-Please open an issue in this repository.
+Found another impersonator, a suspicious download, or a vulnerability in the firmware or web tools?
+Please open an issue in **[github.com/jfiedelak/rainy75-sk75-zmk/issues](https://github.com/jfiedelak/rainy75-sk75-zmk/issues)**. For sensitive vulnerabilities, use GitHub's private vulnerability reporting (**Security → Report a vulnerability**) if enabled on the repository.
