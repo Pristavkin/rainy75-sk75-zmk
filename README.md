@@ -73,7 +73,13 @@ Live-measured on Womier SK75 ISO-DE (`v0.5.0-testing`, 100 samples each): **USB*
 
 ![Live Keyboard Settings (16:9 scrolling walkthrough)](docs/images/config-page.webp)
 
-### ZMK Studio (Womier SK75 ISO-DE)
+### ZMK Studio (Custom Fork — Womier SK75 & Rainy 75 Pro)
+
+> Use the custom **[ZMK Studio](https://jfiedelak.github.io/zmk-studio/)** fork ([`jfiedelak/zmk-studio`](https://github.com/jfiedelak/zmk-studio)) for **VIA-style keycap layout overlays** (`US`, `US macOS`, `DE`, `DE macOS`, `UK`, `FR`, `ES`, `Nordic`), **realistic L-shaped ISO Enter**, **offline icons** (`2.4G`, `BLE`, `RGB & Battery`, `Matter/Thread`, Contact/App/Media), **Grid | List pickers for all behaviors**, **JSON Export/Import**, **Zoom/Pan**, **remembered USB ports** (`ZMK Studio` vs. `Debug / No RPC` + forget button), and a **built-in live Key Tester** (no RPC connection required).
+
+| ISO-DE Overlay & ISO Enter | Grid Picker & Custom Icons | Built-in Key Tester |
+|---|---|---|
+| ![Custom ZMK Studio ISO-DE Overlay](docs/images/zmk-studio-iso-de.png) | ![Custom ZMK Studio Grid Picker](docs/images/zmk-studio-grid-picker.png) | ![Custom ZMK Studio Key Tester](docs/images/zmk-studio-key-tester.png) |
 
 | Base Layer (82-Key ISO-DE) | Fn Layer — 3-Way Output Selection (`2.4GHz Output`) | Fn Layer — `RGB & Battery` |
 |---|---|---|
