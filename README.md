@@ -40,7 +40,7 @@ Use **Chrome or Edge** on desktop (Web Serial / WebHID / Web Bluetooth):
 - **ZMK Serial Monitor:** [https://jfiedelak.github.io/rainy75-sk75-zmk/console/](https://jfiedelak.github.io/rainy75-sk75-zmk/console/) — Live Web Serial debug console (115 200 baud) with timestamps, log-level colors, search/filter, SMP-frame filtering & `.log` export.
 - **Latency Benchmark:** [https://jfiedelak.github.io/rainy75-sk75-zmk/bench/](https://jfiedelak.github.io/rainy75-sk75-zmk/bench/) — Automated USB vs. 2.4 GHz vs. BLE HID latency comparison using synthetic `F24` triggers (`Group 67 cmd 5`) & calibrated `RTT_serial / 2` (plus `reverse/tools/bench_latency.py` for Windows `WM_INPUT` sub-ms precision).
 - **Thread Provisioning (Testing):** [https://jfiedelak.github.io/rainy75-sk75-zmk/thread/](https://jfiedelak.github.io/rainy75-sk75-zmk/thread/) — Provision your Home Assistant Thread Active Dataset TLV over USB (`mcumgr Group 68`), monitor live `child` attach status, and send test smart-home button events.
-- **Keymap Editor:** [https://zmk.studio](https://zmk.studio) — Live keymap editing over USB or Bluetooth (unlock with `Fn+ESC`).
+- **Keymap Editor & Key Tester:** [https://jfiedelak.github.io/zmk-studio/](https://jfiedelak.github.io/zmk-studio/) — Custom ZMK Studio fork ([`jfiedelak/zmk-studio`](https://github.com/jfiedelak/zmk-studio)) with VIA-style keycap layout overlays (`US`, `US macOS`, `DE`, `DE macOS`, `UK`, `FR`, `ES`, `Nordic`), realistic L-shaped ISO Enter, offline icons (`2.4G`, `BLE`, `RGB & Battery`, `Matter/Thread`, Contact/Media), and built-in live Key Tester (unlock with `Fn+ESC`).
 
 ### WebFlasher (Multi-Release Picker & MCUboot Slot 1 Safe Flow)
 
@@ -153,7 +153,7 @@ Full setup guide & troubleshooting: **[`ha-integration/README.md`](ha-integratio
 | **Flash in Browser (Recommended)** | Open the **[WebFlasher](https://jfiedelak.github.io/rainy75-sk75-zmk/flasher/)** in Chrome/Edge (select prebuilt Release or local `.bin`). |
 | **Download Prebuilt Releases** | See **[GitHub Releases](https://github.com/jfiedelak/rainy75-sk75-zmk/releases)** (`*-zmk.signed.bin`, `*-combined.bin`, `bridge_ota.bin`, `manifest.json`). |
 | **Change RGB / Sleep / 2.4 GHz Settings** | Open the **[Settings Configurator](https://jfiedelak.github.io/rainy75-sk75-zmk/config/)** (USB or Bluetooth). |
-| **Edit Keymap Live** | Open **[ZMK Studio](https://zmk.studio)** and press **`Fn+ESC`** to unlock. |
+| **Edit Keymap Live / Key Tester** | Open **[Custom ZMK Studio](https://jfiedelak.github.io/zmk-studio/)** (layout overlays, custom icons, ISO Enter, Key Tester) and press **`Fn+ESC`** to unlock. |
 | **Controls & Shortcuts** | See [docs/usage.md](docs/usage.md) and [docs/sk75-iso-rf24g.md](docs/sk75-iso-rf24g.md). |
 | **Build from Source** | `./build.sh -pa --sk75 --iso --rf24g` (optional `--openthread`, `--debug` for verbose serial logs, `--test-image`; requires Zephyr SDK 0.17.0 + `west`, see [INSTALL.md](INSTALL.md)). |
 | **Recover a Bricked Board** | Hardware SWS recovery with a Telink burning board — [docs/recovery.md](docs/recovery.md). |
